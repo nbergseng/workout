@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "three-leg-days",
-  "name": "Three leg days, two upper",
+  "name": "Three leg days, two upper, one full",
   "targetMin": 60,
   "days": [
     {
@@ -363,7 +363,7 @@
       "short": "Legs",
       "weekday": 5,
       "warmup": "5 min easy cardio, then dynamic stretches",
-      "timeMin": "about 50",
+      "timeMin": "about 40",
       "exercises": [
         {
           "id": "bulgarian-split-squat",
@@ -393,20 +393,6 @@
           ]
         },
         {
-          "id": "leg-extension",
-          "name": "Leg Extension",
-          "muscle": "Quads",
-          "sets": 2,
-          "reps": "12–15",
-          "warmup": "0–1",
-          "restMin": "1–2",
-          "subs": [
-            "Goblet Squat",
-            "Dumbbell Lunge"
-          ],
-          "pair": "a"
-        },
-        {
           "id": "seated-leg-curl",
           "name": "Seated Leg Curl",
           "muscle": "Hamstrings and glutes",
@@ -431,7 +417,86 @@
           "subs": [
             "Standing Calf Raise",
             "Leg Press Calf Press"
+          ],
+          "pair": "a"
+        }
+      ]
+    },
+    {
+      "id": "full-body",
+      "name": "Full body, higher reps",
+      "short": "Full",
+      "weekday": 6,
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "timeMin": "about 50",
+      "exercises": [
+        {
+          "id": "bench-press",
+          "name": "Bench Press",
+          "muscle": "Chest",
+          "sets": 3,
+          "reps": "10–12",
+          "warmup": "1–2",
+          "restMin": "2",
+          "subs": [
+            "Machine Chest Press",
+            "Flat Dumbbell Press"
           ]
+        },
+        {
+          "id": "barbell-back-squat",
+          "name": "Barbell Back Squat",
+          "muscle": "Quads",
+          "sets": 3,
+          "reps": "10–12",
+          "warmup": "1–2",
+          "restMin": "2",
+          "subs": [
+            "Leg Press",
+            "Barbell Front Squat"
+          ],
+          "note": "Stop 2 or 3 reps short of failure"
+        },
+        {
+          "id": "chest-supported-row",
+          "name": "Chest-Supported Row",
+          "muscle": "Back",
+          "sets": 3,
+          "reps": "10–12",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Row",
+            "Seated Cable Row"
+          ]
+        },
+        {
+          "id": "cable-curl",
+          "name": "Cable Curl",
+          "muscle": "Biceps",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Biceps Curl",
+            "Preacher Curl"
+          ],
+          "pair": "a"
+        },
+        {
+          "id": "triceps-pressdown",
+          "name": "Triceps Pressdown",
+          "muscle": "Triceps",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Triceps Kickback (Cable)",
+            "EZ-Bar Skullcrusher"
+          ],
+          "pair": "a"
         }
       ]
     },

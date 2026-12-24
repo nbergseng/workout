@@ -4,7 +4,7 @@
    localStorage      what was done (on this device only), under "workouts.log":
      {schema:1,
       sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
-                 entries: {"<exercise id>": {name, muscle, extra, sets: {"1": {w, r, at}}}}}},
+                 entries: {"<exercise id>": {name, muscle, reps, extra, sets: {"1": {w, r, at}}}}}},
       settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
    A session belongs to a program day and a week, so opening the same workout twice in a week continues it. */
 
@@ -77,9 +77,16 @@ function history(name, date, skip) {
   const out = [];
   for (const [id, s] of Object.entries(log.sessions)) {
     if (id === skip || s.date > date) continue;
-    for (const e of Object.values(s.entries || {})) if (e?.name === name && setsOf(e).length) out.push({ date: s.date, sets: setsOf(e) });
+    for (const e of Object.values(s.entries || {})) if (e?.name === name && setsOf(e).length) out.push({ date: s.date, reps: e.reps, sets: setsOf(e) });
   }
   return out.sort((a, b) => a.date < b.date ? 1 : -1);
+}
+// Heavy fives say little about a set of twelve, so numbers carry over only between rep targets that share at least two reps in a row.
+const range = r => { const n = String(r ?? '').match(/\d+/g)?.map(Number); return n && [n[0], n.at(-1)]; };
+function alike(a, b) {
+  if (a === b) return true;
+  const x = range(a), y = range(b);
+  return !!x && !!y && Math.min(x[1], y[1]) - Math.max(x[0], y[0]) >= 1;
 }
 const brief = sets => sets[0]?.[1].min != null ? sets.map(([, s]) => s.min + ' min').join(', ')
   : sets.map(([, s], i) => i && sets[i - 1][1].w === s.w ? s.r : `${s.w || 'BW'} × ${s.r}`).join(', ');
@@ -98,7 +105,7 @@ function weekHead() {
   return `<div class="top"><button class="ic" id="wk-prev" data-a="week" data-v="-7" aria-label="Previous week">‹</button><span>${ui.week === now ? 'This week' : 'Week of ' + nice(ui.week)}</span><button class="ic" id="wk-next" data-a="week" data-v="7" aria-label="Next week" ${ui.week >= now ? 'disabled' : ''}>›</button></div>`;
 }
 function exercise(x, id, s, date) {
-  const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), last = history(name, date, id)[0], time = x.kind === 'time';
+  const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), past = history(name, date, id), last = past.find(h => alike(h.reps, x.reps)), other = !last && past[0], time = x.kind === 'time';
   const total = Math.max(x.sets + (e?.extra || 0), now.at(-1)?.[0] || 0);
   let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2><button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
   if (!time) {
@@ -106,7 +113,8 @@ function exercise(x, id, s, date) {
     h += `<p>${[x.warmup && `${x.warmup} warm-up set${x.warmup === '1' ? '' : 's'}`, x.restMin && `rest ${x.restMin} min`].filter(Boolean).map(esc).join(', ')}</p>`;
   }
   if (x.technique) h += `<p class="tech">Last set: ${esc(x.technique.toLowerCase())}</p>`;
-  h += `<p>${last ? `Last time, ${esc(nice(last.date))}: ${esc(brief(last.sets))}` : 'First time logging this one'}</p>`;
+  if (x.note) h += `<p class="tech">${esc(x.note)}</p>`;
+  h += `<p>${last ? `Last time, ${esc(nice(last.date))}: ${esc(brief(last.sets))}` : other ? `First time at ${esc(x.reps)} reps. ${other.reps ? `At ${esc(other.reps)}` : 'Before'}, ${esc(nice(other.date))}: ${esc(brief(other.sets))}` : 'First time logging this one'}</p>`;
   for (let i = 1; i <= total; i++) {
     const on = now.find(([n]) => n === i)?.[1], g = guess(x, now, last?.sets, i);
     const f = (q, label, ph, mode) => {
@@ -172,7 +180,7 @@ function progView() {
   const p = program(), n = Object.values(log.sessions).filter(s => Object.values(s.entries || {}).some(e => setsOf(e).length)).length, b = log.settings.backupAt;
   return `<h1>${esc(p.name)}</h1><p class="sub">Pick a different day for any workout, and it trades places with what was there.</p>` +
     '<div class="list">' + WEEK.map(w => dayOf(p, w)).filter(Boolean).map(d => `<section class="day"><div class="dayh"><h2>${esc(d.name)}</h2><select id="w-${esc(d.id)}" data-d="${esc(d.id)}" aria-label="Day for ${esc(d.name)}">${WEEK.map(w => `<option value="${w}"${w === d.weekday ? ' selected' : ''}>${DAYS[w]}</option>`).join('')}</select></div><ul>${d.exercises.map(x => `<li><span>${esc(x.name)}</span><span>${esc(target(x))}</span></li>`).join('')}</ul></section>`).join('') + '</div>' +
-    (programs.length > 1 ? '<section class="grp"><h2>Switch program</h2>' + programs.map(q => `<button class="pick" id="p-${esc(q.id)}" data-a="prog" data-v="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join('') + '<p class="note">Last time’s numbers follow the exercise, so they carry over between programs.</p></section>' : '') +
+    (programs.length > 1 ? '<section class="grp"><h2>Switch program</h2>' + programs.map(q => `<button class="pick" id="p-${esc(q.id)}" data-a="prog" data-v="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join('') + '<p class="note">Last time’s numbers follow the exercise and its rep range, so they carry over between programs.</p></section>' : '') +
     `<section class="grp"><h2>Your log</h2><p>${count(n, 'workout')} on this device. ${b ? `Last backup ${esc(nice(iso(new Date(b))))}.` : 'No backup yet.'}</p>${kept === false ? '<p class="sub">This browser may clear the log by itself, so back it up often.</p>' : ''}
     <div class="act"><button class="txt" id="backup" data-a="backup">Back up to a file</button><button class="txt" id="restore" data-a="restore">Restore from a file</button></div><p class="sub" id="said" role="status">${esc(said)}</p></section>`;
 }
@@ -200,7 +208,7 @@ function sheet(xid) {
     (x.kind === 'time' ? '' : `<h3>Do this today</h3>${opts.map((n, i) => `<button class="pick" id="s-${i}" data-a="swap" data-x="${esc(xid)}" data-v="${esc(n)}" aria-pressed="${n === name}">${esc(n)}</button>`).join('')}
       <div class="own"><input id="own" aria-label="Another exercise" placeholder="Another exercise" maxlength="40" autocomplete="off"><button class="txt" id="own-go" data-a="own" data-x="${esc(xid)}">Use</button></div>` +
       (name !== x.name ? `<button class="txt" id="usual" data-a="usual" data-x="${esc(xid)}" data-v="${esc(name)}">Make ${esc(name)} the usual here</button>` : '')) +
-    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>') +
+    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>') +
     (x.kind === 'time' ? '' : `<div class="act"><button class="txt" id="sh-add" data-a="more" data-x="${esc(xid)}">Add a set</button></div>`);
   if (!$('#sheet').open) $('#sheet').showModal();
 }
@@ -209,7 +217,7 @@ function sheet(xid) {
 function session(c) {
   return log.sessions[c.id] ||= { date: ui.week === weekNow() ? today() : dayDate(ui.wd), programId: c.p.id, dayId: c.d.id, dayName: c.d.name, unit: 'lb', entries: {} };
 }
-function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', sets: {} }; }
+function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', ...(c.x.reps && { reps: c.x.reps }), sets: {} }; }
 function begin(c) {
   const s = session(c);
   if (ui.week !== weekNow() || s.startedAt || timed(c.d)) return;
@@ -313,7 +321,7 @@ function restore(text) {
     if (!here.startedAt && s.startedAt) here.startedAt = s.startedAt;
     for (const [x, e] of Object.entries(s.entries || {})) if (/^[\w-]+$/.test(x)) for (const [k, v] of Object.entries(e?.sets || {})) {
       if (!/^\d+$/.test(k) || !okSet(v)) continue;
-      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.extra > 0 && { extra: +e.extra }), sets: {} }, old = mineE.sets[k];
+      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), ...(e.extra > 0 && { extra: +e.extra }), sets: {} }, old = mineE.sets[k];
       if (!old || Date.parse(v.at) > Date.parse(old.at)) { mineE.sets[k] = v; got = 1; }
     }
     n += got;
