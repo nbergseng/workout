@@ -1,0 +1,630 @@
+{
+  "schema": 1,
+  "id": "six-day-ppl",
+  "name": "Six-day push, pull, legs",
+  "days": [
+    {
+      "id": "push-1",
+      "name": "Push #1",
+      "focus": "Strength focus",
+      "weekday": 1,
+      "timeMin": "50–80",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "bench-press",
+          "name": "Bench Press",
+          "muscle": "Chest",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "3–5",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "3–4",
+          "subs": [
+            "Machine Chest Press",
+            "Flat Dumbbell Press"
+          ]
+        },
+        {
+          "id": "dumbbell-shoulder-press-seated",
+          "name": "Dumbbell Shoulder Press (Seated)",
+          "muscle": "Shoulders",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Overhead Barbell Press",
+            "Barbell Upright Row"
+          ]
+        },
+        {
+          "id": "pec-deck",
+          "name": "Pec Deck",
+          "muscle": "Chest",
+          "technique": "Dropset",
+          "warmup": "0–1",
+          "sets": 2,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Fly",
+            "Push-Up"
+          ]
+        },
+        {
+          "id": "dumbbell-lateral-raise",
+          "name": "Dumbbell Lateral Raise",
+          "muscle": "Shoulders",
+          "technique": "Lengthened partials (extended set)",
+          "warmup": "0–1",
+          "sets": 2,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Cable Lateral Raise",
+            "Machine Lateral Raise"
+          ]
+        },
+        {
+          "id": "ez-bar-skullcrusher",
+          "name": "EZ-Bar Skullcrusher",
+          "muscle": "Triceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Skullcrusher",
+            "Overhead Triceps Extension"
+          ]
+        },
+        {
+          "id": "triceps-pressdown",
+          "name": "Triceps Pressdown",
+          "muscle": "Triceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Triceps Kickback (Cable)",
+            "EZ-Bar Skullcrusher"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pull-1",
+      "name": "Pull #1",
+      "focus": "Strength focus",
+      "weekday": 2,
+      "timeMin": "45–75",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "barbell-row",
+          "name": "Barbell Row",
+          "muscle": "Back",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Pendlay Row",
+            "Dumbbell Row"
+          ]
+        },
+        {
+          "id": "pull-up-optional-assistance",
+          "name": "Pull-Up",
+          "muscle": "Back",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Lat Pulldown",
+            "Chin-Up"
+          ]
+        },
+        {
+          "id": "rope-facepull",
+          "name": "Rope Facepull",
+          "muscle": "Shoulders",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Reverse Pec Deck",
+            "Reverse Cable Fly"
+          ]
+        },
+        {
+          "id": "cable-lat-pullover",
+          "name": "Cable Lat Pullover",
+          "muscle": "Back",
+          "technique": "Lengthened partials (extended set)",
+          "warmup": "0–1",
+          "sets": 2,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Lat Pullover",
+            "Cable Lat Pull-In"
+          ]
+        },
+        {
+          "id": "preacher-curl",
+          "name": "Preacher Curl",
+          "muscle": "Biceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "EZ-Bar Biceps Curl",
+            "Dumbbell Biceps Curl"
+          ]
+        },
+        {
+          "id": "ez-bar-biceps-curl",
+          "name": "EZ-Bar Biceps Curl",
+          "muscle": "Biceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Standing Barbell Curl",
+            "Dumbbell Biceps Curl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legs-1",
+      "name": "Legs #1",
+      "focus": "Strength focus",
+      "weekday": 3,
+      "timeMin": "55–80",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "deadlift",
+          "name": "Deadlift",
+          "muscle": "Hamstrings and glutes",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "3–5",
+          "rpeEarly": "~7",
+          "rpeLast": "~8",
+          "restMin": "3–5",
+          "subs": [
+            "Romanian Deadlift",
+            "Hip Thrust"
+          ]
+        },
+        {
+          "id": "leg-press",
+          "name": "Leg Press",
+          "muscle": "Quads",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "6–8",
+          "rpeEarly": "~7",
+          "rpeLast": "~8",
+          "restMin": "3–4",
+          "subs": [
+            "Barbell Front Squat",
+            "Dumbbell Lunge"
+          ]
+        },
+        {
+          "id": "glute-ham-raise",
+          "name": "Glute Ham Raise",
+          "muscle": "Hamstrings and glutes",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~7",
+          "rpeLast": "~8",
+          "restMin": "2–3",
+          "subs": [
+            "45° Back Extension",
+            "Lying Leg Curl"
+          ]
+        },
+        {
+          "id": "seated-calf-raise",
+          "name": "Seated Calf Raise",
+          "muscle": "Calves",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "8–10",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Standing Calf Raise",
+            "Leg Press Calf Press"
+          ]
+        },
+        {
+          "id": "cable-crunch",
+          "name": "Cable Crunch",
+          "muscle": "Abs",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Plate-Weighted Decline Sit-Up",
+            "Hanging Leg Raise"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "push-2",
+      "name": "Push #2",
+      "focus": "Hypertrophy focus",
+      "weekday": 4,
+      "timeMin": "50–80",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "overhead-barbell-press",
+          "name": "Overhead Barbell Press",
+          "muscle": "Shoulders",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "6–8",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "3–4",
+          "subs": [
+            "Dumbbell Shoulder Press (Standing)",
+            "Dumbbell Shoulder Press (Seated)"
+          ]
+        },
+        {
+          "id": "flat-dumbbell-press",
+          "name": "Flat Dumbbell Press",
+          "muscle": "Chest",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Dip",
+            "Bench Press"
+          ]
+        },
+        {
+          "id": "cable-lateral-raise",
+          "name": "Cable Lateral Raise",
+          "muscle": "Shoulders",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Machine Lateral Raise",
+            "Dumbbell Lateral Raise"
+          ]
+        },
+        {
+          "id": "cable-fly",
+          "name": "Cable Fly",
+          "muscle": "Chest",
+          "technique": "Myo-reps",
+          "warmup": "0–1",
+          "sets": 2,
+          "reps": "15–20",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Cable Lateral Raise",
+            "Pec Deck"
+          ]
+        },
+        {
+          "id": "triceps-kickback-cable",
+          "name": "Triceps Kickback (Cable)",
+          "muscle": "Triceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "EZ-Bar Skullcrusher",
+            "Triceps Pressdown"
+          ]
+        },
+        {
+          "id": "overhead-triceps-extension",
+          "name": "Overhead Triceps Extension",
+          "muscle": "Triceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "EZ-Bar Skullcrusher",
+            "Dumbbell Skullcrusher"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pull-2",
+      "name": "Pull #2",
+      "focus": "Hypertrophy focus",
+      "weekday": 5,
+      "timeMin": "45–80",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "lat-pulldown",
+          "name": "Lat Pulldown",
+          "muscle": "Back",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Pull-Up",
+            "Chin-Up"
+          ]
+        },
+        {
+          "id": "dumbbell-row",
+          "name": "Dumbbell Row",
+          "muscle": "Back",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Chest-Supported T-Bar Row",
+            "Barbell Row"
+          ]
+        },
+        {
+          "id": "cable-lat-pull-in",
+          "name": "Cable Lat Pull-In",
+          "muscle": "Back",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Cable Lat Pullover",
+            "Dumbbell Lat Pullover"
+          ]
+        },
+        {
+          "id": "reverse-pec-deck",
+          "name": "Reverse Pec Deck",
+          "muscle": "Shoulders",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "15–20",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Rope Facepull",
+            "Reverse Cable Fly"
+          ]
+        },
+        {
+          "id": "barbell-shrug",
+          "name": "Barbell Shrug",
+          "muscle": "Back",
+          "technique": "Cheat reps",
+          "warmup": "0–1",
+          "sets": 2,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Shrug",
+            "Trap Bar Shrug"
+          ]
+        },
+        {
+          "id": "hammer-curl",
+          "name": "Hammer Curl",
+          "muscle": "Biceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Biceps Curl",
+            "EZ-Bar Biceps Curl"
+          ]
+        },
+        {
+          "id": "bayesian-cable-curl",
+          "name": "Bayesian Cable Curl",
+          "muscle": "Biceps",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Incline Dumbbell Curl",
+            "Preacher Curl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legs-2",
+      "name": "Legs #2",
+      "focus": "Hypertrophy focus",
+      "weekday": 6,
+      "timeMin": "60–90",
+      "warmup": "5 min easy cardio, then dynamic stretches",
+      "exercises": [
+        {
+          "id": "barbell-back-squat",
+          "name": "Barbell Back Squat",
+          "muscle": "Quads",
+          "warmup": "2–3",
+          "sets": 3,
+          "reps": "3–5",
+          "rpeEarly": "~7",
+          "rpeLast": "~8",
+          "restMin": "3–4",
+          "subs": [
+            "Leg Press",
+            "Dumbbell Lunge"
+          ]
+        },
+        {
+          "id": "45-back-extension",
+          "name": "45° Back Extension",
+          "muscle": "Hamstrings and glutes",
+          "warmup": "1–2",
+          "sets": 3,
+          "reps": "10–12",
+          "rpeEarly": "~7–8",
+          "rpeLast": "~9",
+          "restMin": "2–3",
+          "subs": [
+            "Good Morning",
+            "Glute Ham Raise"
+          ]
+        },
+        {
+          "id": "leg-extension",
+          "name": "Leg Extension",
+          "muscle": "Quads",
+          "technique": "Lengthened partials (extended set)",
+          "warmup": "1–2",
+          "sets": 2,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "2–3",
+          "subs": [
+            "Goblet Squat",
+            "Dumbbell Lunge"
+          ]
+        },
+        {
+          "id": "seated-leg-curl",
+          "name": "Seated Leg Curl",
+          "muscle": "Hamstrings and glutes",
+          "technique": "Lengthened partials (extended set)",
+          "warmup": "1–2",
+          "sets": 2,
+          "reps": "12–15",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "2–3",
+          "subs": [
+            "Lying Leg Curl",
+            "Nordic Ham Curl"
+          ]
+        },
+        {
+          "id": "standing-calf-raise",
+          "name": "Standing Calf Raise",
+          "muscle": "Calves",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "15–20",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Seated Calf Raise",
+            "Leg Press Calf Press"
+          ]
+        },
+        {
+          "id": "roman-chair-leg-raise",
+          "name": "Roman Chair Leg Raise",
+          "muscle": "Abs",
+          "warmup": "0–1",
+          "sets": 3,
+          "reps": "10–20",
+          "rpeEarly": "~9",
+          "rpeLast": "10",
+          "restMin": "1–2",
+          "subs": [
+            "Hanging Leg Raise",
+            "Bent-Knee Leg Raise"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bike",
+      "name": "Bike",
+      "focus": "Stationary",
+      "weekday": 0,
+      "timeMin": "60",
+      "exercises": [
+        {
+          "id": "stationary-bike",
+          "name": "Stationary Bike",
+          "kind": "time",
+          "sets": 1,
+          "minutes": 60
+        }
+      ]
+    }
+  ]
+}

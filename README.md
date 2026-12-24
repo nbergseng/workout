@@ -1,1 +1,35 @@
-# workout
+# Workout
+
+A small workout log for a phone. Static files, no build step, no dependencies. Works offline once it has been opened.
+
+The programs here are public. Logged weights are not in this repo: they stay in `localStorage` on the phone, and the Program page backs them up to a file and restores them.
+
+## Change or add a program
+
+Programs are JSON in `programs/`. To add one, drop in `programs/<id>.json` and add `<id>` to `programs/index.json`. The first in that list is the default. The app shows a pushed change the second time it is opened.
+
+```json
+{
+  "schema": 1,
+  "id": "my-program",
+  "name": "My program",
+  "targetMin": 60,
+  "days": [{
+    "id": "legs", "name": "Legs, squat", "short": "Legs", "weekday": 1, "timeMin": "about 50",
+    "exercises": [{
+      "id": "barbell-back-squat", "name": "Barbell Back Squat", "muscle": "Quads",
+      "sets": 3, "reps": "4–6", "warmup": "2–3", "restMin": "3",
+      "subs": ["Leg Press", "Barbell Front Squat"]
+    }]
+  }]
+}
+```
+
+- `weekday` is 0 for Sunday to 6 for Saturday.
+- Neighbours with the same `pair` letter are done back to back.
+- Optional: `rpeEarly`, `rpeLast`, `technique` (for the last set), `perSide`, and `"kind": "time"` with `minutes` for cardio.
+- Keep a day's `id` and an exercise's `id` once something is logged under them. History follows the exercise's `name`, so spell it the same way across programs.
+
+## Tests
+
+`npm i --no-save jsdom && node test/app.test.js && node test/sw.test.js`

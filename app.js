@@ -1,0 +1,389 @@
+'use strict';
+/* Workouts. No build step and no dependencies.
+   programs/*.json   what to do (in the repo, public)
+   localStorage      what was done (on this device only), under "workouts.log":
+     {schema:1,
+      sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
+                 entries: {"<exercise id>": {name, muscle, extra, sets: {"1": {w, r, at}}}}}},
+      settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
+   A session belongs to a program day and a week, so opening the same workout twice in a week continues it. */
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const add = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const today = () => iso(new Date());
+const monday = s => add(s, -((parse(s).getDay() + 6) % 7));
+const nice = s => parse(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(s.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }) });
+const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const clock = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+/* ---------- storage ---------- */
+const LOG = 'workouts.log', UI = 'workouts.ui';
+let programs = [], log = { schema: 1, sessions: {}, settings: {} }, trouble = '';
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(LOG);
+    if (raw) { const l = JSON.parse(raw); log = { schema: 1, sessions: l.sessions || {}, settings: l.settings || {} }; }
+  } catch {
+    if (raw) { try { localStorage.setItem(`${LOG}.damaged`, raw); } catch {} }
+    trouble = raw ? 'Your saved log could not be read. A copy was kept; restore from a backup on the Program page.' : 'This browser is blocking storage, so nothing you log will be kept.';
+  }
+}
+function save() {
+  try { localStorage.setItem(LOG, JSON.stringify(log)); trouble = ''; }
+  catch { trouble = 'That did not save: storage on this device is full or blocked. Back up your log from the Program page.'; }
+  $('#alert').textContent = trouble;
+}
+const fresh = () => ({ stamp: today(), tab: 'day', week: monday(today()), wd: new Date().getDay(), drafts: {}, hint: null, rest: null, live: null });
+let ui = null;
+try { ui = JSON.parse(localStorage.getItem(UI)); } catch {}
+if (ui?.stamp !== today()) ui = fresh();
+const keep = () => { try { localStorage.setItem(UI, JSON.stringify(ui)); } catch {} };
+
+/* ---------- programs ---------- */
+// A program as this person runs it: their weekdays and their usual swaps laid over the file.
+function mine(p) {
+  const days = log.settings.days?.[p.id] || {}, usual = log.settings.usual?.[p.id] || {};
+  return { ...p, days: p.days.map(d => ({ ...d, weekday: days[d.id] ?? d.weekday, exercises: d.exercises.map(x => ({ ...x, base: x.name, name: usual[d.id]?.[x.id] || x.name })) })) };
+}
+const weekNow = () => monday(today());
+function program() {
+  let p;
+  if (ui.week < weekNow()) { // a past week shows the program it was logged under
+    const s = Object.entries(log.sessions).filter(([k]) => k.startsWith(ui.week)).sort((a, b) => a[1].date < b[1].date ? 1 : -1)[0];
+    p = s && programs.find(p => p.id === s[1].programId);
+  }
+  p = p || programs.find(p => p.id === log.settings.program) || programs[0];
+  return p && mine(p);
+}
+const dayOf = (p, wd) => p.days.find(d => d.weekday === wd);
+const sid = (p, d) => `${ui.week}_${p.id}_${d.id}`;
+const setsOf = e => Object.entries(e?.sets || {}).filter(([, s]) => s).map(([n, s]) => [+n, s]).sort((a, b) => a[0] - b[0]);
+const planned = d => d.exercises.reduce((n, x) => n + x.sets, 0);
+const progress = (p, d) => { const s = log.sessions[sid(p, d)]; return d.exercises.reduce((n, x) => n + Math.min(x.sets, setsOf(s?.entries?.[x.id]).length), 0); };
+const dayDate = wd => add(ui.week, (wd + 6) % 7);
+const timed = d => d.exercises.every(x => x.kind === 'time');
+const target = x => x.kind === 'time' ? `${x.minutes} min` : `${x.sets} × ${x.reps}${x.perSide ? ' each side' : ''}`;
+
+// Every earlier time a movement was logged, in any program, newest first.
+function history(name, date, skip) {
+  const out = [];
+  for (const [id, s] of Object.entries(log.sessions)) {
+    if (id === skip || s.date > date) continue;
+    for (const e of Object.values(s.entries || {})) if (e?.name === name && setsOf(e).length) out.push({ date: s.date, sets: setsOf(e) });
+  }
+  return out.sort((a, b) => a.date < b.date ? 1 : -1);
+}
+const brief = sets => sets[0]?.[1].min != null ? sets.map(([, s]) => s.min + ' min').join(', ')
+  : sets.map(([, s], i) => i && sets[i - 1][1].w === s.w ? s.r : `${s.w || 'BW'} × ${s.r}`).join(', ');
+// Last time's set, unless today's weight has already moved away from it: then carry today's weight.
+function guess(x, now, last, n) {
+  if (x.kind === 'time') return { min: last?.at(-1)?.[1].min ?? x.minutes };
+  const at = (l, i) => l?.find(([k]) => k === i)?.[1];
+  const l = at(last, n) || last?.at(-1)?.[1], lp = at(last, n - 1), prev = now.filter(([k]) => k < n).at(-1)?.[1];
+  return { w: prev && (!lp || prev.w !== lp.w) ? prev.w : l?.w ?? prev?.w ?? '', r: l?.r ?? prev?.r ?? '' };
+}
+
+/* ---------- views ---------- */
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L19 7"/></svg>';
+function weekHead() {
+  const now = weekNow();
+  return `<div class="top"><button class="ic" id="wk-prev" data-a="week" data-v="-7" aria-label="Previous week">‹</button><span>${ui.week === now ? 'This week' : 'Week of ' + nice(ui.week)}</span><button class="ic" id="wk-next" data-a="week" data-v="7" aria-label="Next week" ${ui.week >= now ? 'disabled' : ''}>›</button></div>`;
+}
+function exercise(x, id, s, date) {
+  const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), last = history(name, date, id)[0], time = x.kind === 'time';
+  const total = Math.max(x.sets + (e?.extra || 0), now.at(-1)?.[0] || 0);
+  let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2><button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
+  if (!time) {
+    h += `<p>${esc(target(x))}${x.rpeEarly ? `, RPE ${esc(x.rpeEarly)}` : ''}${x.rpeLast && x.rpeLast !== x.rpeEarly ? `, last set ${esc(x.rpeLast)}` : ''}</p>`;
+    h += `<p>${[x.warmup && `${x.warmup} warm-up set${x.warmup === '1' ? '' : 's'}`, x.restMin && `rest ${x.restMin} min`].filter(Boolean).map(esc).join(', ')}</p>`;
+  }
+  if (x.technique) h += `<p class="tech">Last set: ${esc(x.technique.toLowerCase())}</p>`;
+  h += `<p>${last ? `Last time, ${esc(nice(last.date))}: ${esc(brief(last.sets))}` : 'First time logging this one'}</p>`;
+  for (let i = 1; i <= total; i++) {
+    const on = now.find(([n]) => n === i)?.[1], g = guess(x, now, last?.sets, i);
+    const f = (q, label, ph, mode) => {
+      const key = [id, x.id, i, q].join('|'), dr = ui.drafts[key];
+      return `<input id="${q}-${esc(x.id)}-${i}" data-x="${esc(x.id)}" data-n="${i}" data-q="${q}" data-k="${esc(key)}" inputmode="${mode}" autocomplete="off" maxlength="6" placeholder="${esc(ph)}" aria-label="${esc(name)}, set ${i}, ${label}" class="${!on && dr == null ? 'pre' : ''}" value="${esc(dr ?? (on ? on[q] : g[q]))}">`;
+    };
+    const ck = `<button class="ck" id="c-${esc(x.id)}-${i}" data-a="log" data-x="${esc(x.id)}" data-n="${i}" aria-pressed="${!!on}" aria-label="${on ? 'Undo' : 'Log'} ${esc(name)}, set ${i}">${TICK}</button>`;
+    h += time ? `<div class="set min${on ? ' on' : ''}">${f('min', 'minutes', '60', 'numeric')}<span>min</span>${ck}</div>`
+      : `<div class="set${on ? ' on' : ''}"><span>${i}</span>${f('w', 'weight in pounds', 'lb', 'decimal')}<span>×</span>${f('r', 'reps', x.reps, 'numeric')}${ck}</div>`;
+  }
+  if (ui.hint?.id === id && ui.hint.x === x.id) h += `<p class="hint" role="alert">${esc(ui.hint.t)}</p>`;
+  return h + '</section>';
+}
+// Neighbours that share a pair letter are done back to back.
+const blocks = xs => xs.reduce((b, x) => { x.pair && b.at(-1)?.[0].pair === x.pair ? b.at(-1).push(x) : b.push([x]); return b; }, []);
+function dayView(p) {
+  const strip = WEEK.map(wd => {
+    const x = dayOf(p, wd), n = x ? planned(x) : 0, k = x ? progress(p, x) : 0, nm = DAYS[wd].slice(0, 3);
+    return `<button id="d-${wd}" data-a="day" data-v="${wd}" aria-pressed="${wd === ui.wd}" aria-label="${nm}, ${x ? `${esc(x.name)}, ${k} of ${count(n, 'set')} done` : 'rest'}">${nm}<b>${esc(x ? x.short || x.name.split(' ')[0] : 'Rest')}</b><i style="--p:${n ? k / n * 100 : 0}%"></i></button>`;
+  }).join('');
+  let h = weekHead() + `<div class="strip">${strip}</div>`;
+  const d = dayOf(p, ui.wd);
+  if (!d) return h + '<h1>Rest day</h1><p class="sub">Nothing planned. Pick another day above to train anyway.</p>';
+  const id = sid(p, d), s = log.sessions[id], live = ui.week === weekNow(), date = s?.date || (live ? today() : dayDate(ui.wd)), n = planned(d), k = progress(p, d), t = timed(d);
+  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min`)].filter(Boolean).map(esc).join(', ')}</p>`;
+  if (!t) h += `<div class="bar"><i style="width:${k / n * 100}%"></i></div>`;
+  if (d.warmup) h += `<p class="sub">Warm up: ${esc(d.warmup)}</p>`;
+  if (!t && live && !s?.startedAt && k < n) h += '<button class="go" id="start" data-a="start">Start workout clock</button>';
+  h += '<div class="list">' + blocks(d.exercises).map(b => b.length > 1
+    ? `<div class="pair"><p>Back to back: one set of each, then rest</p>${b.map(x => exercise(x, id, s, date)).join('')}</div>`
+    : exercise(b[0], id, s, date)).join('') + '</div>';
+  if (k === n) {
+    const ends = Object.values(s.entries).flatMap(setsOf).map(([, v]) => Date.parse(v.at)).filter(Boolean), min = Math.round((Math.max(...ends) - Date.parse(s.startedAt)) / 6e4);
+    h += `<p class="done">${t ? 'Ride logged.' : `All ${n} sets done${min > 0 && min < 240 ? ` in ${count(min, 'minute')}` : ''}.`}</p>`;
+    if (backupDue()) h += '<p class="sub">It has been a while since your last backup.</p><button class="txt" id="backup" data-a="backup">Back up your log</button>';
+  }
+  return h;
+}
+const GROUPS = [['Upper body', ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']], ['Legs', ['Quads', 'Hamstrings and glutes', 'Calves']], ['Core', ['Abs']]];
+function weekView(p) {
+  const plan = {}, did = {}; let sum = 0, total = 0, ride = 0;
+  for (const d of p.days) for (const x of d.exercises) if (x.muscle) { plan[x.muscle] = (plan[x.muscle] || 0) + x.sets; total += x.sets; }
+  for (const [k, s] of Object.entries(log.sessions)) if (k.startsWith(ui.week)) for (const e of Object.values(s.entries || {})) {
+    const l = setsOf(e);
+    if (e?.muscle) { did[e.muscle] = (did[e.muscle] || 0) + l.length; sum += l.length; } else ride += l.reduce((n, [, x]) => n + (x.min || 0), 0);
+  }
+  const known = GROUPS.flatMap(g => g[1]), other = [...new Set([...Object.keys(plan), ...Object.keys(did)])].filter(m => !known.includes(m));
+  const max = Math.max(1, ...Object.values(plan), ...Object.values(did)), of = (o, ms) => ms.reduce((n, m) => n + (o[m] || 0), 0);
+  return weekHead() + `<h1>${sum} of ${count(total, 'set')}</h1><p class="sub">${esc(p.name)}${ride ? `, plus ${ride} min on the bike` : ''}</p>` +
+    [...GROUPS, ['Other', other]].map(([g, ms]) => {
+      ms = ms.filter(m => plan[m] || did[m]);
+      return ms.length ? `<section class="grp"><h2><span>${esc(g)}</span><span>${of(did, ms)} of ${of(plan, ms)}</span></h2>` + ms.map(m => {
+        const x = did[m] || 0, y = plan[m] || 0, w = Math.max(x, y);
+        return `<div class="m"><span>${esc(m)}</span><div class="bar"><div class="pl" style="width:${w / max * 100}%"><i style="width:${x / w * 100}%"></i></div></div><span>${x} of ${y}</span></div>`;
+      }).join('') + '</section>' : '';
+    }).join('') +
+    '<p class="note">Working sets only, each counted once under its main muscle. Shrugs count as back, face pulls and reverse flies as shoulders.</p>';
+}
+const backupDue = () => { const b = log.settings.backupAt; return Object.keys(log.sessions).length > 5 && (!b || Date.now() - Date.parse(b) > 30 * 864e5); };
+let kept = null; // whether the browser has promised not to clear this log by itself
+function progView() {
+  ui.week = weekNow();
+  const p = program(), n = Object.values(log.sessions).filter(s => Object.values(s.entries || {}).some(e => setsOf(e).length)).length, b = log.settings.backupAt;
+  return `<h1>${esc(p.name)}</h1><p class="sub">Pick a different day for any workout, and it trades places with what was there.</p>` +
+    '<div class="list">' + WEEK.map(w => dayOf(p, w)).filter(Boolean).map(d => `<section class="day"><div class="dayh"><h2>${esc(d.name)}</h2><select id="w-${esc(d.id)}" data-d="${esc(d.id)}" aria-label="Day for ${esc(d.name)}">${WEEK.map(w => `<option value="${w}"${w === d.weekday ? ' selected' : ''}>${DAYS[w]}</option>`).join('')}</select></div><ul>${d.exercises.map(x => `<li><span>${esc(x.name)}</span><span>${esc(target(x))}</span></li>`).join('')}</ul></section>`).join('') + '</div>' +
+    (programs.length > 1 ? '<section class="grp"><h2>Switch program</h2>' + programs.map(q => `<button class="pick" id="p-${esc(q.id)}" data-a="prog" data-v="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join('') + '<p class="note">Last time’s numbers follow the exercise, so they carry over between programs.</p></section>' : '') +
+    `<section class="grp"><h2>Your log</h2><p>${count(n, 'workout')} on this device. ${b ? `Last backup ${esc(nice(iso(new Date(b))))}.` : 'No backup yet.'}</p>${kept === false ? '<p class="sub">This browser may clear the log by itself, so back it up often.</p>' : ''}
+    <div class="act"><button class="txt" id="backup" data-a="backup">Back up to a file</button><button class="txt" id="restore" data-a="restore">Restore from a file</button></div><p class="sub" id="said" role="status">${esc(said)}</p></section>`;
+}
+let dirty = false, said = '';
+function render() {
+  const a = document.activeElement, id = a?.id, back = a?.tagName === 'BUTTON' && $('#view').contains(a), p = program();
+  dirty = false;
+  for (const t of ['day', 'week', 'prog']) { const b = $('#t-' + t); t === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
+  $('#alert').textContent = trouble;
+  if (p) $('#view').innerHTML = ui.tab === 'week' ? weekView(p) : ui.tab === 'prog' ? progView() : dayView(p);
+  if (back && id) document.getElementById(id)?.focus({ preventScroll: true });
+  keep(); tick();
+}
+const typing = () => document.activeElement?.matches?.('#view input');
+addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) render(); }, 400));
+
+/* ---------- swap and history sheet ---------- */
+function ctx(xid) {
+  const p = program(), d = dayOf(p, ui.wd), x = d.exercises.find(x => x.id === xid), id = sid(p, d), s = log.sessions[id];
+  return { p, d, x, id, s, e: s?.entries?.[xid] };
+}
+function sheet(xid) {
+  const { x, e } = ctx(xid), name = e?.name || x.name, past = history(name, today()).slice(0, 12), opts = [...new Set([x.base, ...(x.subs || []), x.name, name])];
+  $('#sheet').innerHTML = `<div class="exh"><h2>${esc(name)}</h2><button class="txt" id="sh-x" data-a="close">Close</button></div>` +
+    (x.kind === 'time' ? '' : `<h3>Do this today</h3>${opts.map((n, i) => `<button class="pick" id="s-${i}" data-a="swap" data-x="${esc(xid)}" data-v="${esc(n)}" aria-pressed="${n === name}">${esc(n)}</button>`).join('')}
+      <div class="own"><input id="own" aria-label="Another exercise" placeholder="Another exercise" maxlength="40" autocomplete="off"><button class="txt" id="own-go" data-a="own" data-x="${esc(xid)}">Use</button></div>` +
+      (name !== x.name ? `<button class="txt" id="usual" data-a="usual" data-x="${esc(xid)}" data-v="${esc(name)}">Make ${esc(name)} the usual here</button>` : '')) +
+    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>') +
+    (x.kind === 'time' ? '' : `<div class="act"><button class="txt" id="sh-add" data-a="more" data-x="${esc(xid)}">Add a set</button></div>`);
+  if (!$('#sheet').open) $('#sheet').showModal();
+}
+
+/* ---------- logging ---------- */
+function session(c) {
+  return log.sessions[c.id] ||= { date: ui.week === weekNow() ? today() : dayDate(ui.wd), programId: c.p.id, dayId: c.d.id, dayName: c.d.name, unit: 'lb', entries: {} };
+}
+function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', sets: {} }; }
+function begin(c) {
+  const s = session(c);
+  if (ui.week !== weekNow() || s.startedAt || timed(c.d)) return;
+  s.startedAt = new Date().toISOString(); ui.live = c.id;
+}
+const field = (q, x, n) => document.getElementById(`${q}-${x}-${n}`);
+function read(x, n) {
+  const v = q => field(q, x.id, n).value.trim().replace(',', '.'), whole = t => /^\d{1,3}$/.test(t) && +t > 0;
+  if (x.kind === 'time') return whole(v('min')) ? { min: +v('min') } : { bad: 'min', t: 'Enter the minutes.' };
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(v('w'))) return { bad: 'w', t: 'Enter a weight, or 0 for bodyweight.' };
+  return whole(v('r')) ? { w: +v('w'), r: +v('r') } : { bad: 'r', t: 'Enter the reps.' };
+}
+const keys = (c, n) => ['w', 'r', 'min'].map(q => [c.id, c.x.id, n, q].join('|'));
+const clearDraft = (c, n) => keys(c, n).forEach(k => delete ui.drafts[k]);
+let edited = {};
+// New numbers in a set that is already logged correct it. Saves without redrawing, since a tap may be under way.
+function correct(xid, n) {
+  const c = ctx(xid), on = c.e?.sets?.[n], v = on && read(c.x, n);
+  if (!on) return false;
+  dirty = true;
+  if (v.bad) { ui.hint = { id: c.id, x: xid, t: v.t }; return true; }
+  clearDraft(c, n); ui.hint = null; edited = { key: c.id + xid + n, at: Date.now() };
+  c.e.sets[n] = { ...v, at: on.at }; save(); keep();
+  return true;
+}
+function logSet(xid, n) {
+  const c = ctx(xid), on = c.e?.sets?.[n];
+  // A tap on a logged set whose numbers were just edited confirms the edit; it does not undo the set.
+  if (on && (edited.key === c.id + xid + n && Date.now() - edited.at < 700 || keys(c, n).some(k => ui.drafts[k] != null))) {
+    correct(xid, n); if (typing()) document.activeElement.blur();
+    return render();
+  }
+  if (typing()) document.activeElement.blur();
+  ui.hint = null;
+  if (on) { // undo, but keep the numbers in the fields
+    for (const q in on) if (q !== 'at') ui.drafts[[c.id, xid, n, q].join('|')] = String(on[q]);
+    delete c.e.sets[n]; ui.rest = null; save();
+    return render();
+  }
+  const v = read(c.x, n);
+  if (v.bad) { ui.hint = { id: c.id, x: xid, t: v.t }; render(); field(v.bad, xid, n).focus(); return; }
+  clearDraft(c, n); begin(c);
+  entry(c).sets[n] = { ...v, at: new Date().toISOString() };
+  save();
+  if (ui.week === weekNow() && !timed(c.d)) {
+    const pair = c.x.pair && blocks(c.d.exercises).find(b => b.includes(c.x)), open = x => n <= x.sets && !log.sessions[c.id].entries[x.id]?.sets?.[n];
+    const next = pair && pair.find(open), all = progress(c.p, c.d) >= planned(c.d);
+    ui.rest = all ? null : next ? { at: Date.now(), next: log.sessions[c.id].entries[next.id]?.name || next.name } : c.x.restMin ? { at: Date.now(), min: c.x.restMin } : null;
+    if (all) ui.live = null;
+  }
+  render();
+}
+
+/* ---------- the bar: rest since the last set, and the workout clock ----------
+   Both count from saved times, so they are right after the phone sleeps. */
+function tick() {
+  const r = ui.rest, start = Date.parse(log.sessions[ui.live]?.startedAt), run = start ? Math.floor((Date.now() - start) / 1000) : -1, bar = $('#bar');
+  if (run > 4 * 3600) { ui.live = null; ui.rest = null; return keep(); }
+  const s = r ? Math.floor((Date.now() - r.at) / 1000) : -1, resting = r && s < 900, lo = parseFloat(r?.min) * 60, limit = programs.find(p => ui.live?.includes(`_${p.id}_`))?.targetMin;
+  bar.hidden = !resting && run < 0;
+  if (bar.hidden) return awake(false);
+  $('#bar-t').textContent = !resting || r.next ? '' : clock(s);
+  $('#bar-l').textContent = !resting ? 'Workout clock' : r.next ? `Now: ${r.next}` : s < lo ? `Rest ${r.min} min` : 'Ready for the next set';
+  $('#bar-c').textContent = run < 0 ? '' : limit ? `${Math.floor(run / 60)} of ${limit} min` : `${Math.floor(run / 60)} min`;
+  bar.firstElementChild.style.width = !resting || r.next ? 0 : Math.min(100, s / lo * 100) + '%';
+  $('#bar-x').setAttribute('aria-label', resting ? 'Stop rest timer' : 'Hide workout clock');
+  awake(resting && s < 300);
+}
+// Keeps the screen on while resting, for up to five minutes.
+let lock = null, asking = false;
+async function awake(want) {
+  if (!want) { lock?.release().catch(() => {}); lock = null; return; }
+  if (lock && !lock.released || asking || document.hidden || !navigator.wakeLock) return;
+  asking = true;
+  try { lock = await navigator.wakeLock.request('screen'); } catch {}
+  setTimeout(() => { asking = false; }, 5000);
+}
+setInterval(tick, 500);
+
+/* ---------- backup ---------- */
+async function backup() {
+  const at = new Date().toISOString(), name = `workouts-${today()}.json`;
+  const file = new File([JSON.stringify({ ...log, exportedAt: at, settings: { ...log.settings, backupAt: at } }, null, 1)], name, { type: 'application/json' });
+  const phone = matchMedia('(pointer: coarse)').matches;
+  try {
+    if (phone && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
+    log.settings.backupAt = at; save(); said = `Backed up as ${name}.`;
+  } catch (e) { said = e?.name === 'AbortError' ? 'Backup cancelled.' : 'That backup did not go through. Try again.'; }
+  render();
+}
+const okSet = s => s && Number.isFinite(Date.parse(s.at)) && (Number.isFinite(s.min) || Number.isFinite(s.w) && Number.isFinite(s.r));
+// Adds what is in the file to the log here. Where both have a set, the later one wins; nothing here is removed.
+function restore(text) {
+  let f; try { f = JSON.parse(text); } catch {}
+  if (f?.schema !== 1 || !f.sessions || typeof f.sessions !== 'object') return 'That file is not a workout backup. Nothing changed.';
+  let n = 0;
+  for (const [id, s] of Object.entries(f.sessions)) {
+    if (!/^\d{4}-\d\d-\d\d_[\w-]+_[\w-]+$/.test(id) || !/^\d{4}-\d\d-\d\d$/.test(s?.date)) continue;
+    const here = log.sessions[id] ||= { ...s, entries: {} }; let got = 0;
+    if (!here.startedAt && s.startedAt) here.startedAt = s.startedAt;
+    for (const [x, e] of Object.entries(s.entries || {})) if (/^[\w-]+$/.test(x)) for (const [k, v] of Object.entries(e?.sets || {})) {
+      if (!/^\d+$/.test(k) || !okSet(v)) continue;
+      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.extra > 0 && { extra: +e.extra }), sets: {} }, old = mineE.sets[k];
+      if (!old || Date.parse(v.at) > Date.parse(old.at)) { mineE.sets[k] = v; got = 1; }
+    }
+    n += got;
+  }
+  log.settings = { ...(f.settings || {}), ...log.settings };
+  save();
+  return n ? `Restored ${count(n, 'workout')}.` : 'Everything in that file was already here.';
+}
+
+/* ---------- actions ---------- */
+const acts = {
+  tab(b) { ui.tab = b.dataset.v; ui.hint = null; said = ''; render(); scrollTo(0, 0); },
+  day(b) { ui.wd = +b.dataset.v; ui.hint = null; render(); },
+  week(b) { ui.week = add(ui.week, +b.dataset.v); if (ui.week > weekNow()) ui.week = weekNow(); render(); },
+  start() { const p = program(); begin({ p, d: dayOf(p, ui.wd), id: sid(p, dayOf(p, ui.wd)) }); save(); render(); },
+  log(b) { logSet(b.dataset.x, +b.dataset.n); },
+  info(b) { sheet(b.dataset.x); },
+  close() { $('#sheet').close(); },
+  swap(b) {
+    const c = ctx(b.dataset.x), v = b.dataset.v;
+    if ((c.e?.name || c.x.name) !== v) { for (let n = 1; n < 20; n++) clearDraft(c, n); entry(c).name = v; save(); render(); }
+    sheet(b.dataset.x);
+  },
+  own(b) { const v = $('#own').value.trim(); if (v) acts.swap({ dataset: { x: b.dataset.x, v } }); },
+  usual(b) {
+    const c = ctx(b.dataset.x), u = log.settings.usual ||= {}, d = (u[c.p.id] ||= {})[c.d.id] ||= {};
+    if (b.dataset.v === c.x.base) delete d[c.x.id]; else d[c.x.id] = b.dataset.v;
+    save(); render(); $('#sheet').close();
+  },
+  more(b) { const c = ctx(b.dataset.x), e = entry(c); e.extra = (e.extra || 0) + 1; save(); render(); $('#sheet').close(); },
+  prog(b) { log.settings.program = b.dataset.v; save(); render(); },
+  closeBar() { if (ui.rest) ui.rest = null; else ui.live = null; keep(); tick(); },
+  hideInstall() { ui.noInstall = true; try { localStorage.setItem('workouts.noinstall', '1'); } catch {} $('#install').hidden = true; },
+  backup, restore() { $('#file').click(); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b) acts[b.dataset.a](b); else if (e.target === $('#sheet')) $('#sheet').close();
+});
+document.addEventListener('input', e => { const i = e.target; if (i.dataset.k) { ui.drafts[i.dataset.k] = i.value; i.classList.remove('pre'); keep(); } });
+document.addEventListener('focusin', e => { if (e.target.dataset?.k) setTimeout(() => { try { e.target.select(); } catch {} }, 0); });
+document.addEventListener('keydown', e => {
+  const i = e.target; if (e.key !== 'Enter') return;
+  if (i.id === 'own') return $('#own-go').click();
+  if (i.dataset?.k) { const n = i.dataset.q === 'w' && field('r', i.dataset.x, i.dataset.n); if (n) n.focus(); else i.blur(); }
+});
+document.addEventListener('change', async e => {
+  const i = e.target;
+  if (i.dataset.k) return correct(i.dataset.x, +i.dataset.n);
+  if (i.dataset.d) { // move a workout to another weekday
+    const p = program(), d = p.days.find(d => d.id === i.dataset.d), there = dayOf(p, +i.value), m = (log.settings.days ||= {})[p.id] ||= {};
+    if (there) m[there.id] = d.weekday; m[d.id] = +i.value;
+    save(); return render();
+  }
+  if (i.id === 'file' && i.files[0]) { said = restore(await i.files[0].text()); i.value = ''; render(); }
+});
+addEventListener('storage', e => { if (e.key === LOG) { load(); if (typing()) dirty = true; else render(); } }); // another tab saved
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ui.stamp !== today()) { ui = fresh(); render(); } tick(); });
+
+/* ---------- start ---------- */
+(async () => {
+  load();
+  let hid = false; try { hid = localStorage.getItem('workouts.noinstall'); } catch {}
+  $('#install').hidden = navigator.standalone !== false || !!hid; // only iPhone and iPad browsers have this property
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try {
+    const get = async u => { const r = await fetch(u); if (!r.ok) throw r.status; return r.json(); };
+    programs = await Promise.all((await get('programs/index.json')).map(id => get(`programs/${id}.json`)));
+  } catch { $('#view').innerHTML = '<h1>No program loaded</h1><p class="sub">Open this once with a connection, and it will work offline after that.</p>'; return; }
+  render();
+  try { kept = await navigator.storage?.persisted?.() || await navigator.storage?.persist?.() || false; } catch {}
+  if (ui.tab === 'prog') render();
+})();

@@ -1,0 +1,50 @@
+// node test/app.test.js   (needs jsdom)
+const { JSDOM, VirtualConsole } = require('jsdom'), fs = require('fs'), A = require('assert'), path = require('path'), root = path.join(__dirname, '..');
+process.env.TZ = 'America/Los_Angeles';
+const file = f => fs.readFileSync(path.join(root, f), 'utf8'), errs = [];
+function open(at, ls = {}, o = {}) {
+  const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
+  const dom = new JSDOM(file('index.html').replace(/<script.*<\/script>|<link[^>]*>/g, ''), { runScripts: 'outside-only', url: 'https://x.test/workouts/', virtualConsole: vc });
+  const w = dom.window, d = w.document, RD = w.Date; let off = new Date(at) - Date.now();
+  w.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(RD.now() + off); } static now() { return RD.now() + off; } };
+  for (const k in ls) w.localStorage.setItem(k, ls[k]);
+  w.scrollTo = () => {}; w.matchMedia = () => ({ matches: true });
+  w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  if (o.standalone != null) w.navigator.standalone = o.standalone;
+  const shared = []; w.navigator.canShare = () => true; w.navigator.share = async x => { shared.push(await new Promise(r => { const f = new w.FileReader(); f.onload = () => r(f.result); f.readAsText(x.files[0]); })); };
+  w.fetch = async u => ({ ok: true, json: async () => JSON.parse(file(u)) });
+  w.eval(file('app.js') + ';window.__t={restore,render}');
+  const $ = s => { const e = d.querySelector(s); A(e, 'missing ' + s); return e; };
+  return { w, $, d, shared, skip: ms => off += ms, tap: s => $(s).click(), txt: () => $('#view').textContent, log: () => JSON.parse(w.localStorage.getItem('workouts.log')),
+    type: (s, v) => { const e = $(s); e.focus(); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); },
+    change: (s, v) => { const e = $(s); if (v != null) e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); },
+    set(x, n, a, b) { this.type(`#w-${x}-${n}`, a); this.type(`#r-${x}-${n}`, b); this.tap(`#c-${x}-${n}`); },
+    ls: () => Object.fromEntries(Object.keys(w.localStorage).map(k => [k, w.localStorage.getItem(k)])) };
+}
+const wait = ms => new Promise(r => setTimeout(r, ms)), ok = n => console.log('ok  ' + n);
+(async () => {
+  let p = open('2026-12-24T18:00:00-08:00', {}, { standalone: false }); await wait(40);
+  A.match(p.txt(), /Upper, lighter.*0 of 22 sets.*about 60 min/); A.equal(p.$('#install').hidden, false); ok('opens on Thursday; Safari tab gets the Home Screen note');
+  A.equal(p.d.querySelectorAll('.pair').length, 3); A.equal(p.d.querySelectorAll('.set').length, 22);
+  p.tap('#c-incline-dumbbell-press-1'); A.match(p.txt(), /Enter a weight, or 0/); A.deepEqual(p.w.localStorage.getItem('workouts.log'), null); ok('blank set refused');
+  p.tap('#start'); p.skip(5 * 6e4); p.set('incline-dumbbell-press', 1, '60', '10'); A.equal(p.$('#bar').hidden, false); A.match(p.$('#bar').textContent, /0:0\dRest 2 min5 of 60 min/);
+  A.equal(p.$('#w-incline-dumbbell-press-2').value, '60'); p.tap('#c-incline-dumbbell-press-2'); p.skip(121e3); await wait(550); A.match(p.$('#bar').textContent, /2:0\dReady.*7 of 60/); ok('workout clock, rest timer, one-tap second set');
+  p.set('pec-deck', 1, '120', '15'); A.match(p.$('#bar').textContent, /Now: Reverse Pec Deck/); p.set('reverse-pec-deck', 1, '80', '20'); A.match(p.$('#bar').textContent, /Rest 1–2 min/); ok('pair: straight to the partner, then rest');
+  p = open('2026-12-24T18:20:30-08:00', p.ls()); await wait(40); A.match(p.txt(), /4 of 22/); A.match(p.$('#bar').textContent, /20 of 60 min/); ok('reload keeps sets and clock');
+  p.type('#r-incline-dumbbell-press-2', '9'); p.tap('#c-incline-dumbbell-press-2'); let S = '2026-12-21_three-leg-days_upper-light'; A.equal(p.log().sessions[S].entries['incline-dumbbell-press'].sets[2].r, 9);
+  await wait(750); p.d.activeElement.blur(); p.tap('#c-incline-dumbbell-press-2'); A.equal(p.log().sessions[S].entries['incline-dumbbell-press'].sets[2], undefined); A.equal(p.$('#r-incline-dumbbell-press-2').value, '9'); p.tap('#c-incline-dumbbell-press-2'); A.match(p.txt(), /4 of 22/); ok('edit, undo, redo');
+  p.tap('#i-lat-pulldown'); p.tap('#s-1'); A.match(p.txt(), /Pull-Up/); p.tap('#usual'); p.set('lat-pulldown', 1, '0', '8'); A.match(p.log().sessions[S].entries['lat-pulldown'].name, /Pull-Up/);
+  p.tap('#i-cable-curl'); p.$('#own').value = '<i>Rope</i> curl'; p.tap('#own-go'); A(!p.d.querySelector('#view h2 i')); A.match(p.txt(), /<i>Rope<\/i> curl/); p.tap('#i-pec-deck'); p.tap('#sh-add'); p.$('#c-pec-deck-4'); ok('swap, make usual, own exercise, extra set');
+  p.tap('#t-week'); A.match(p.txt(), /5 of 77 sets/); A.match(p.txt(), /Upper body5 of 38/); A.match(p.txt(), /Legs0 of 33/); ok('week: 77 sets, 38 upper, 33 legs, 6 core');
+  p.tap('#t-prog'); p.change('#w-legs-single', '6'); A.equal(p.$('#w-legs-single').value, '6'); p.change('#w-legs-single', '1'); A.equal(p.$('#w-legs-squat').value, '6'); p.tap('#t-day'); p.tap('#d-1'); A.match(p.txt(), /Legs, single leg/); p.tap('#d-5'); A.match(p.txt(), /Rest day/); ok('move a workout to a free day, and trade two');
+  p.tap('#t-prog'); p.tap('#backup'); await wait(80); A.match(p.txt(), /Backed up as/); const b = p.shared[0]; A.equal(JSON.parse(b).schema, 1);
+  const q = open('2026-12-26T09:00:00-08:00'); await wait(40); q.tap('#t-prog'); A.match(q.w.__t.restore('{"a":1}'), /not a workout backup/); A.match(q.w.__t.restore(b), /Restored 1 workout/); A.match(q.w.__t.restore(b), /already here/); q.w.__t.render(); A.match(q.txt(), /1 workout on this device/); A.equal(q.$('#w-legs-squat').value, '6'); ok('backup restores on a clean device, twice is harmless');
+  p.tap('#p-six-day-ppl'); p.tap('#t-day'); for (const [w, n] of [[1, 16], [2, 17], [3, 15], [4, 17], [5, 20], [6, 16], [0, 1]]) { p.tap('#d-' + w); A.equal(p.d.querySelectorAll('.set').length, n); } p.tap('#d-1'); A.match(p.txt(), /Pec Deck.*Last time, Dec 24: 120 × 15/); ok('old program: 16 17 15 17 20 16 sets, history carries over');
+  p.tap('#t-prog'); p.tap('#p-three-leg-days');
+  p = open('2027-01-07T18:00:00-08:00', p.ls()); await wait(40); A.match(p.txt(), /Last time, Dec 24, 2026: 60 × 10, 9/); A.match(p.txt(), /Pull-Up/); p.set('incline-dumbbell-press', 1, '65', '8'); A.equal(p.$('#w-incline-dumbbell-press-2').value, '65');
+  p.tap('#wk-prev'); p.tap('#wk-prev'); p.tap('#d-4'); A.match(p.txt(), /5 of 22/); ok('two weeks later: last time, usual swap, past weeks');
+  p = open('2026-12-23T18:00:00-08:00'); await wait(40); for (const x of ['deadlift', 'leg-press', 'seated-leg-curl', 'roman-chair-leg-raise']) for (const n of [1, 2, 3]) { p.set(x, n, '100', '8'); p.skip(18e4); } A.match(p.txt(), /All 12 sets done in 33 minutes/); A.equal(p.$('#bar').hidden, true); ok('finished workout shows its time');
+  p = open('2026-12-27T09:00:00-08:00'); await wait(40); p.tap('#c-stationary-bike-1'); A.match(p.txt(), /Ride logged/); p.tap('#t-week'); A.match(p.txt(), /60 min on the bike/); ok('Sunday bike');
+  p = open('2026-12-27T09:00:00-08:00', { 'workouts.log': '{broken' }); await wait(40); A.match(p.$('#alert').textContent, /could not be read/); A.equal(p.w.localStorage.getItem('workouts.log.damaged'), '{broken'); ok('damaged log is kept aside');
+  A.deepEqual(errs, []); console.log('all passed'); process.exit(0);
+})().catch(e => { console.error('FAILED', e, errs); process.exit(1); });
