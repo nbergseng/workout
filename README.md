@@ -4,6 +4,8 @@ A small workout log for a phone. Static files, no build step, no dependencies. W
 
 The programs here are public. Logged weights are not in this repo: they stay in `localStorage` on the phone, and the Program page backs them up to a file and restores them.
 
+The plus and minus under each exercise change the number of sets for that one workout. The next week starts from the plan again.
+
 ## Change or add a program
 
 Programs are JSON in `programs/`. To add one, drop in `programs/<id>.json` and add `<id>` to `programs/index.json`. The first in that list is the default. The app shows a pushed change the second time it is opened.

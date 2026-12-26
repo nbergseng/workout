@@ -4,7 +4,8 @@
    localStorage      what was done (on this device only), under "workouts.log":
      {schema:1,
       sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
-                 entries: {"<exercise id>": {name, muscle, reps, extra, sets: {"1": {w, r, at}}}}}},
+                 goals: {"<exercise id>": sets},
+                 entries: {"<exercise id>": {name, muscle, reps, sets: {"1": {w, r, at}}}}}},
       settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
    A session belongs to a program day and a week, so opening the same workout twice in a week continues it. */
 
@@ -48,10 +49,17 @@ if (ui?.stamp !== today()) ui = fresh();
 const keep = () => { try { localStorage.setItem(UI, JSON.stringify(ui)); } catch {} };
 
 /* ---------- programs ---------- */
-// A program as this person runs it: their weekdays and their usual swaps laid over the file.
+const MAX_SETS = 12;
+const okCount = n => Number.isInteger(n) && n >= 1 && n <= MAX_SETS;
+// A program as this person runs it: their weekdays and usual swaps laid over the file, and the set counts
+// changed in this week's workouts. Those belong to that one workout: the next week starts from the plan again.
 function mine(p) {
-  const days = log.settings.days?.[p.id] || {}, usual = log.settings.usual?.[p.id] || {};
-  return { ...p, days: p.days.map(d => ({ ...d, weekday: days[d.id] ?? d.weekday, exercises: d.exercises.map(x => ({ ...x, base: x.name, name: usual[d.id]?.[x.id] || x.name })) })) };
+  const { days = {}, usual = {} } = log.settings, now = {};
+  for (const d of p.days) now[d.id] = log.sessions[`${ui.week}_${p.id}_${d.id}`]?.goals;
+  return { ...p, days: p.days.map(d => ({ ...d, weekday: days[p.id]?.[d.id] ?? d.weekday, exercises: d.exercises.map(x => ({
+    ...x, base: x.name, name: usual[p.id]?.[d.id]?.[x.id] || x.name,
+    plan: x.sets, sets: okCount(now[d.id]?.[x.id]) ? now[d.id][x.id] : x.sets,
+  })) })) };
 }
 const weekNow = () => monday(today());
 function program() {
@@ -104,9 +112,10 @@ function weekHead() {
   const now = weekNow();
   return `<div class="top"><button class="ic" id="wk-prev" data-a="week" data-v="-7" aria-label="Previous week">‹</button><span>${ui.week === now ? 'This week' : 'Week of ' + nice(ui.week)}</span><button class="ic" id="wk-next" data-a="week" data-v="7" aria-label="Next week" ${ui.week >= now ? 'disabled' : ''}>›</button></div>`;
 }
+const rows = (x, e) => Math.max(x.sets, setsOf(e).at(-1)?.[0] || 0);
 function exercise(x, id, s, date) {
   const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), past = history(name, date, id), last = past.find(h => alike(h.reps, x.reps)), other = !last && past[0], time = x.kind === 'time';
-  const total = Math.max(x.sets + (e?.extra || 0), now.at(-1)?.[0] || 0);
+  const total = rows(x, e);
   let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2><button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
   if (!time) {
     h += `<p>${esc(target(x))}${x.rpeEarly ? `, RPE ${esc(x.rpeEarly)}` : ''}${x.rpeLast && x.rpeLast !== x.rpeEarly ? `, last set ${esc(x.rpeLast)}` : ''}</p>`;
@@ -125,6 +134,12 @@ function exercise(x, id, s, date) {
     h += time ? `<div class="set min${on ? ' on' : ''}">${f('min', 'minutes', '60', 'numeric')}<span>min</span>${ck}</div>`
       : `<div class="set${on ? ' on' : ''}"><span>${i}</span>${f('w', 'weight in pounds', 'lb', 'decimal')}<span>×</span>${f('r', 'reps', x.reps, 'numeric')}${ck}</div>`;
   }
+  if (!time) {
+    const b = (act, sign, label, off) => `<button class="ic" id="${act}-${esc(x.id)}" data-a="${act}" data-x="${esc(x.id)}" aria-label="${label}, ${esc(name)}"${off ? ' disabled' : ''}>${sign}</button>`;
+    h += `<div class="adj">${b('less', '−', 'Remove a set', total <= 1)}<span>${count(total, 'set')}</span>${b('more', '+', 'Add a set', total >= MAX_SETS)}</div>`;
+    const q = ui.ask?.id === id && ui.ask.x === x.id && now.filter(([n]) => n > ui.ask.to);
+    if (q?.length) h += `<div class="ask" role="alert"><p>${q.length > 1 ? `Sets ${q.map(([n]) => n).join(', ')} are` : `Set ${q[0][0]} is`} already logged: ${esc(brief(q))}.</p><button class="txt" id="cut-${esc(x.id)}" data-a="cut" data-x="${esc(x.id)}">Remove anyway</button><button class="txt" id="uncut-${esc(x.id)}" data-a="uncut">Keep</button></div>`;
+  }
   if (ui.hint?.id === id && ui.hint.x === x.id) h += `<p class="hint" role="alert">${esc(ui.hint.t)}</p>`;
   return h + '</section>';
 }
@@ -139,7 +154,7 @@ function dayView(p) {
   const d = dayOf(p, ui.wd);
   if (!d) return h + '<h1>Rest day</h1><p class="sub">Nothing planned. Pick another day above to train anyway.</p>';
   const id = sid(p, d), s = log.sessions[id], live = ui.week === weekNow(), date = s?.date || (live ? today() : dayDate(ui.wd)), n = planned(d), k = progress(p, d), t = timed(d);
-  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min`)].filter(Boolean).map(esc).join(', ')}</p>`;
+  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min${d.exercises.some(x => x.sets !== x.plan) ? ' as planned' : ''}`)].filter(Boolean).map(esc).join(', ')}</p>`;
   if (!t) h += `<div class="bar"><i style="width:${k / n * 100}%"></i></div>`;
   if (d.warmup) h += `<p class="sub">Warm up: ${esc(d.warmup)}</p>`;
   if (!t && live && !s?.startedAt && k < n) h += '<button class="go" id="start" data-a="start">Start workout clock</button>';
@@ -208,14 +223,13 @@ function sheet(xid) {
     (x.kind === 'time' ? '' : `<h3>Do this today</h3>${opts.map((n, i) => `<button class="pick" id="s-${i}" data-a="swap" data-x="${esc(xid)}" data-v="${esc(n)}" aria-pressed="${n === name}">${esc(n)}</button>`).join('')}
       <div class="own"><input id="own" aria-label="Another exercise" placeholder="Another exercise" maxlength="40" autocomplete="off"><button class="txt" id="own-go" data-a="own" data-x="${esc(xid)}">Use</button></div>` +
       (name !== x.name ? `<button class="txt" id="usual" data-a="usual" data-x="${esc(xid)}" data-v="${esc(name)}">Make ${esc(name)} the usual here</button>` : '')) +
-    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>') +
-    (x.kind === 'time' ? '' : `<div class="act"><button class="txt" id="sh-add" data-a="more" data-x="${esc(xid)}">Add a set</button></div>`);
+    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>');
   if (!$('#sheet').open) $('#sheet').showModal();
 }
 
 /* ---------- logging ---------- */
 function session(c) {
-  return log.sessions[c.id] ||= { date: ui.week === weekNow() ? today() : dayDate(ui.wd), programId: c.p.id, dayId: c.d.id, dayName: c.d.name, unit: 'lb', entries: {} };
+  return log.sessions[c.id] ||= { date: ui.week === weekNow() ? today() : dayDate(ui.wd), programId: c.p.id, dayId: c.d.id, dayName: c.d.name, unit: 'lb', goals: Object.fromEntries(c.d.exercises.filter(x => x.kind !== 'time').map(x => [x.id, x.sets])), entries: {} };
 }
 function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', ...(c.x.reps && { reps: c.x.reps }), sets: {} }; }
 function begin(c) {
@@ -245,6 +259,7 @@ function correct(xid, n) {
 }
 function logSet(xid, n) {
   const c = ctx(xid), on = c.e?.sets?.[n];
+  ui.ask = null;
   // A tap on a logged set whose numbers were just edited confirms the edit; it does not undo the set.
   if (on && (edited.key === c.id + xid + n && Date.now() - edited.at < 700 || keys(c, n).some(k => ui.drafts[k] != null))) {
     correct(xid, n); if (typing()) document.activeElement.blur();
@@ -269,6 +284,29 @@ function logSet(xid, n) {
     if (all) ui.live = null;
   }
   render();
+}
+
+/* ---------- how many sets ---------- */
+// For this workout only.
+function setCount(c, n) {
+  const e = c.e;
+  for (const [k] of setsOf(e)) if (k > n) delete e.sets[k];
+  for (let k = n + 1; k <= MAX_SETS + 1; k++) clearDraft(c, k);
+  const s = session(c);
+  (s.goals ||= Object.fromEntries(c.d.exercises.map(x => [x.id, x.sets])))[c.x.id] = n;
+  ui.ask = null; ui.hint = null; save();
+  if (ui.week === weekNow() && c.s?.startedAt && c.s.date === today()) { // the clock follows whether anything is left to do
+    const p = program(), d = p.days.find(d => d.id === c.d.id);
+    if (progress(p, d) >= planned(d)) { ui.live = null; ui.rest = null; } else if (!ui.live) ui.live = c.id;
+  }
+  render();
+}
+// Going down to n sets asks first when that would drop sets that are already logged.
+function fewer(xid, n) {
+  const c = ctx(xid);
+  if (typing()) document.activeElement.blur();
+  if (!setsOf(c.e).some(([k]) => k > n)) return setCount(c, n);
+  ui.ask = { id: c.id, x: xid, to: n }; render();
 }
 
 /* ---------- the bar: rest since the last set, and the workout clock ----------
@@ -318,23 +356,25 @@ function restore(text) {
   for (const [id, s] of Object.entries(f.sessions)) {
     if (!/^\d{4}-\d\d-\d\d_[\w-]+_[\w-]+$/.test(id) || !/^\d{4}-\d\d-\d\d$/.test(s?.date)) continue;
     const here = log.sessions[id] ||= { ...s, entries: {} }; let got = 0;
+    if (!here.goals && s.goals) here.goals = s.goals;
     if (!here.startedAt && s.startedAt) here.startedAt = s.startedAt;
     for (const [x, e] of Object.entries(s.entries || {})) if (/^[\w-]+$/.test(x)) for (const [k, v] of Object.entries(e?.sets || {})) {
-      if (!/^\d+$/.test(k) || !okSet(v)) continue;
-      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), ...(e.extra > 0 && { extra: +e.extra }), sets: {} }, old = mineE.sets[k];
+      if (!(okCount(+k)) || !okSet(v)) continue;
+      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), sets: {} }, old = mineE.sets[k];
       if (!old || Date.parse(v.at) > Date.parse(old.at)) { mineE.sets[k] = v; got = 1; }
     }
     n += got;
   }
-  log.settings = { ...(f.settings || {}), ...log.settings };
+  const under = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' ? under(o[k], b[k]) : b[k]; return o; };
+  log.settings = under(f.settings || {}, log.settings); // what is set here wins
   save();
   return n ? `Restored ${count(n, 'workout')}.` : 'Everything in that file was already here.';
 }
 
 /* ---------- actions ---------- */
 const acts = {
-  tab(b) { ui.tab = b.dataset.v; ui.hint = null; said = ''; render(); scrollTo(0, 0); },
-  day(b) { ui.wd = +b.dataset.v; ui.hint = null; render(); },
+  tab(b) { ui.tab = b.dataset.v; ui.hint = ui.ask = null; said = ''; render(); scrollTo(0, 0); },
+  day(b) { ui.wd = +b.dataset.v; ui.hint = ui.ask = null; render(); },
   week(b) { ui.week = add(ui.week, +b.dataset.v); if (ui.week > weekNow()) ui.week = weekNow(); render(); },
   start() { const p = program(); begin({ p, d: dayOf(p, ui.wd), id: sid(p, dayOf(p, ui.wd)) }); save(); render(); },
   log(b) { logSet(b.dataset.x, +b.dataset.n); },
@@ -351,7 +391,10 @@ const acts = {
     if (b.dataset.v === c.x.base) delete d[c.x.id]; else d[c.x.id] = b.dataset.v;
     save(); render(); $('#sheet').close();
   },
-  more(b) { const c = ctx(b.dataset.x), e = entry(c); e.extra = (e.extra || 0) + 1; save(); render(); $('#sheet').close(); },
+  more(b) { const c = ctx(b.dataset.x); setCount(c, Math.min(MAX_SETS, rows(c.x, c.e) + 1)); },
+  less(b) { const c = ctx(b.dataset.x); fewer(b.dataset.x, Math.max(1, Math.min(c.x.sets, rows(c.x, c.e) - 1))); },
+  cut(b) { const c = ctx(b.dataset.x); if (ui.ask?.id === c.id) setCount(c, ui.ask.to); },
+  uncut() { ui.ask = null; render(); },
   prog(b) { log.settings.program = b.dataset.v; save(); render(); },
   closeBar() { if (ui.rest) ui.rest = null; else ui.live = null; keep(); tick(); },
   hideInstall() { ui.noInstall = true; try { localStorage.setItem('workouts.noinstall', '1'); } catch {} $('#install').hidden = true; },
