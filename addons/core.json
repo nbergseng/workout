@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "name": "Core",
+  "items": [
+    {
+      "id": "quick",
+      "name": "Quick finisher",
+      "timeMin": "about 5",
+      "needs": "No equipment",
+      "exercises": [
+        {
+          "id": "core-reverse-crunch",
+          "name": "Reverse Crunch",
+          "muscle": "Abs",
+          "sets": 2,
+          "reps": "12–20",
+          "restMin": "0.5–1",
+          "subs": [
+            "Lying Leg Raise",
+            "Bent-Knee Leg Raise"
+          ],
+          "pair": "core",
+          "bodyweight": true
+        },
+        {
+          "id": "core-bicycle-crunch",
+          "name": "Bicycle Crunch",
+          "muscle": "Obliques",
+          "sets": 2,
+          "reps": "10–20",
+          "restMin": "0.5–1",
+          "subs": [
+            "Crunch",
+            "Russian Twist"
+          ],
+          "pair": "core",
+          "bodyweight": true,
+          "perSide": true
+        }
+      ]
+    },
+    {
+      "id": "stability",
+      "name": "Stability",
+      "timeMin": "about 10",
+      "needs": "No equipment",
+      "exercises": [
+        {
+          "id": "core-dead-bug",
+          "name": "Dead Bug",
+          "muscle": "Abs",
+          "sets": 2,
+          "reps": "8–12",
+          "restMin": "1",
+          "subs": [
+            "Bird Dog",
+            "Hollow Body Hold"
+          ],
+          "pair": "core",
+          "bodyweight": true,
+          "perSide": true
+        },
+        {
+          "id": "core-side-plank",
+          "name": "Side Plank",
+          "muscle": "Obliques",
+          "sets": 2,
+          "reps": "20–45",
+          "restMin": "1",
+          "subs": [
+            "Side Plank (Knees)",
+            "Copenhagen Plank"
+          ],
+          "pair": "core",
+          "bodyweight": true,
+          "perSide": true,
+          "unit": "sec"
+        },
+        {
+          "id": "core-plank",
+          "name": "Plank",
+          "muscle": "Abs",
+          "sets": 2,
+          "reps": "30–60",
+          "restMin": "1",
+          "subs": [
+            "Hollow Body Hold",
+            "Plank (Knees)"
+          ],
+          "pair": "core",
+          "bodyweight": true,
+          "unit": "sec"
+        }
+      ]
+    },
+    {
+      "id": "weighted",
+      "name": "Weighted",
+      "timeMin": "about 10",
+      "needs": "Cable and ab wheel",
+      "exercises": [
+        {
+          "id": "core-cable-crunch",
+          "name": "Cable Crunch",
+          "muscle": "Abs",
+          "sets": 3,
+          "reps": "8–12",
+          "restMin": "1–2",
+          "subs": [
+            "Machine Crunch",
+            "Plate-Weighted Decline Sit-Up"
+          ],
+          "pair": "core"
+        },
+        {
+          "id": "core-ab-wheel-rollout",
+          "name": "Ab Wheel Rollout",
+          "muscle": "Abs",
+          "sets": 3,
+          "reps": "6–12",
+          "restMin": "1–2",
+          "subs": [
+            "Stability Ball Rollout",
+            "Body Saw"
+          ],
+          "pair": "core",
+          "bodyweight": true
+        }
+      ]
+    },
+    {
+      "id": "rotation",
+      "name": "Twist and resist",
+      "timeMin": "about 10",
+      "needs": "Cable",
+      "exercises": [
+        {
+          "id": "core-pallof-press",
+          "name": "Pallof Press",
+          "muscle": "Obliques",
+          "sets": 2,
+          "reps": "10–12",
+          "restMin": "1",
+          "subs": [
+            "Band Pallof Press",
+            "Cable Anti-Rotation Hold"
+          ],
+          "pair": "core",
+          "perSide": true
+        },
+        {
+          "id": "core-cable-woodchop",
+          "name": "Cable Woodchop",
+          "muscle": "Obliques",
+          "sets": 2,
+          "reps": "10–15",
+          "restMin": "1",
+          "subs": [
+            "Landmine Twist",
+            "Medicine Ball Woodchop"
+          ],
+          "pair": "core",
+          "perSide": true
+        }
+      ]
+    },
+    {
+      "id": "carries",
+      "name": "Carries",
+      "timeMin": "about 10",
+      "needs": "One dumbbell or kettlebell",
+      "exercises": [
+        {
+          "id": "core-suitcase-carry",
+          "name": "Suitcase Carry",
+          "muscle": "Obliques",
+          "sets": 3,
+          "reps": "20–40",
+          "restMin": "1",
+          "subs": [
+            "Farmer Carry",
+            "Suitcase Hold"
+          ],
+          "pair": "core",
+          "perSide": true,
+          "unit": "sec"
+        },
+        {
+          "id": "core-bird-dog",
+          "name": "Bird Dog",
+          "muscle": "Abs",
+          "sets": 3,
+          "reps": "6–10",
+          "restMin": "1",
+          "subs": [
+            "Dead Bug",
+            "Plank Shoulder Tap"
+          ],
+          "pair": "core",
+          "bodyweight": true,
+          "perSide": true
+        }
+      ]
+    }
+  ]
+}

@@ -39,6 +39,10 @@ Programs are JSON in `programs/`. To add one, drop in `programs/<id>.json` and a
 - Other fields you can add: `note`, `rpeEarly`, `rpeLast`, `technique` (for the last set), `perSide`, and `"kind": "time"` with `minutes` for cardio.
 - Keep a day's `id` and an exercise's `id` once something is logged under them. History follows the exercise's `name`, so spell it the same way across programs. Last time's numbers fill in only where the rep ranges are close, so a set of 12 never prefills a set of 5.
 
+## Core add-ons
+
+`addons/core.json` holds short core workouts. The app offers them at the bottom of each day, and adding one is for that day only. They use the same exercise fields, plus `"unit": "sec"` for holds and carries, and `"bodyweight": true` where a blank weight means bodyweight. Exercise ids there start with `core-`, so they never meet a program's own.
+
 ## Tests
 
 `npm i --no-save jsdom && node test/app.test.js && node test/sw.test.js`

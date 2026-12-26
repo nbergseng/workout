@@ -1,7 +1,7 @@
 // Offline support. Answers from the phone's copy at once, then refreshes that copy in the
 // background, so a change pushed to the repo shows the second time the app is opened.
 const CACHE = 'workouts-v1';
-const SHELL = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'programs/index.json'];
+const SHELL = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'programs/index.json', 'addons/core.json'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
