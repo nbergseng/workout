@@ -43,6 +43,12 @@ Programs are JSON in `programs/`. To add one, drop in `programs/<id>.json` and a
 
 `addons/core.json` holds short core workouts. The app offers them at the bottom of each day, and adding one is for that day only. They use the same exercise fields, plus `"unit": "sec"` for holds and carries, and `"bodyweight": true` where a blank weight means bodyweight. Exercise ids there start with `core-`, so they never meet a program's own.
 
+## Demos
+
+`demos/demos.json` maps an exercise's name to a picture in `demos/` and a video page. The pictures hold two positions side by side, or one for a hold (`"still": true`). A name that is not in the file gets a YouTube search instead. The videos are links to MuscleWiki and YouTube; none are copied here.
+
+Exercise data by [RepDB](https://repdb.co). Its pictures are free to use inside an app with that credit, and may not be passed on as a dataset: see [its license](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md).
+
 ## Tests
 
 `npm i --no-save jsdom && node test/app.test.js && node test/sw.test.js`

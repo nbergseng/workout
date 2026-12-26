@@ -1,0 +1,390 @@
+{
+ "items": {
+  "Barbell Back Squat": {
+   "pic": "squat",
+   "video": "https://musclewiki.com/exercise/barbell-squat"
+  },
+  "45° Back Extension": {
+   "pic": "back-extension",
+   "video": "https://musclewiki.com/exercise/machine-45-degree-back-extension"
+  },
+  "Leg Extension": {
+   "pic": "leg-extension",
+   "video": "https://musclewiki.com/exercise/machine-leg-extension"
+  },
+  "Standing Calf Raise": {
+   "pic": "standing-calf-raise",
+   "video": "https://musclewiki.com/exercise/machine-standing-calf-raises"
+  },
+  "Cable Crunch": {
+   "pic": "cable-crunch",
+   "video": "https://musclewiki.com/exercise/cable-rope-kneeling-crunch"
+  },
+  "Hip Thrust": {
+   "pic": "hip-thrust",
+   "video": "https://musclewiki.com/exercise/barbell-hip-thrust"
+  },
+  "Hip Adduction": {
+   "pic": "hip-adduction",
+   "video": "https://musclewiki.com/exercise/machine-hip-and-glute-adduction"
+  },
+  "Bench Press": {
+   "pic": "bench-press",
+   "video": "https://musclewiki.com/exercise/barbell-bench-press"
+  },
+  "Pull-Up": {
+   "pic": "pull-up",
+   "video": "https://musclewiki.com/exercise/pull-ups"
+  },
+  "Dumbbell Shoulder Press (Seated)": {
+   "pic": "seated-db-press",
+   "video": "https://musclewiki.com/exercise/dumbbell-seated-overhead-press"
+  },
+  "Chest-Supported Row": {
+   "pic": "chest-supported-machine-row",
+   "video": "https://musclewiki.com/exercise/machine-chest-supported-t-bar-row"
+  },
+  "Cable Lateral Raise": {
+   "pic": "cable-lateral-raise",
+   "video": "https://musclewiki.com/exercise/cable-low-single-arm-lateral-raise"
+  },
+  "Overhead Triceps Extension": {
+   "pic": "overhead-tricep-extension",
+   "video": "https://musclewiki.com/exercise/cable-rope-overhead-tricep-extension"
+  },
+  "EZ-Bar Biceps Curl": {
+   "pic": "ez-bar-curl",
+   "video": "https://musclewiki.com/exercise/ez-bar-curl"
+  },
+  "Rope Facepull": {
+   "pic": "face-pull",
+   "video": "https://musclewiki.com/exercise/machine-face-pulls"
+  },
+  "Deadlift": {
+   "pic": "deadlift",
+   "video": "https://musclewiki.com/exercise/barbell-deadlift"
+  },
+  "Leg Press": {
+   "pic": "leg-press",
+   "video": "https://musclewiki.com/exercise/machine-leg-press"
+  },
+  "Seated Leg Curl": {
+   "pic": "seated-leg-curl",
+   "video": "https://musclewiki.com/exercise/machine-seated-leg-curl"
+  },
+  "Roman Chair Leg Raise": {
+   "pic": "captains-chair-leg-raise",
+   "video": "https://www.youtube.com/watch?v=nBsP27-x7LU"
+  },
+  "Incline Dumbbell Press": {
+   "pic": "incline-db-press",
+   "video": "https://musclewiki.com/exercise/dumbbell-incline-bench-press"
+  },
+  "Lat Pulldown": {
+   "pic": "lat-pulldown",
+   "video": "https://musclewiki.com/exercise/machine-pulldown"
+  },
+  "Pec Deck": {
+   "pic": "pec-deck",
+   "video": "https://musclewiki.com/exercise/machine-pec-fly"
+  },
+  "Reverse Pec Deck": {
+   "video": "https://musclewiki.com/exercise/machine-reverse-fly"
+  },
+  "Dumbbell Lateral Raise": {
+   "pic": "lateral-raise",
+   "video": "https://musclewiki.com/exercise/dumbbell-lateral-raise"
+  },
+  "Hammer Curl": {
+   "pic": "hammer-curl",
+   "video": "https://musclewiki.com/exercise/dumbbell-hammer-curl"
+  },
+  "Triceps Pressdown": {
+   "pic": "tricep-pushdown",
+   "video": "https://musclewiki.com/exercise/cable-rope-pushdown"
+  },
+  "Cable Curl": {
+   "pic": "cable-curl",
+   "video": "https://musclewiki.com/exercise/cable-bar-curl"
+  },
+  "Cable Lat Pullover": {
+   "pic": "straight-arm-pulldown",
+   "video": "https://musclewiki.com/exercise/cable-rope-pullover"
+  },
+  "Bulgarian Split Squat": {
+   "pic": "bulgarian-split-squat",
+   "video": "https://musclewiki.com/exercise/dumbbell-bulgarian-split-squat"
+  },
+  "Romanian Deadlift": {
+   "pic": "romanian-deadlift",
+   "video": "https://musclewiki.com/exercise/barbell-romanian-deadlift"
+  },
+  "Seated Calf Raise": {
+   "pic": "seated-calf-raise",
+   "video": "https://musclewiki.com/exercise/machine-seated-calf-raises"
+  },
+  "Hanging Leg Raise": {
+   "pic": "hanging-leg-raise",
+   "video": "https://www.youtube.com/watch?v=Nw0LOKe3_l8"
+  },
+  "EZ-Bar Skullcrusher": {
+   "pic": "skull-crusher",
+   "video": "https://musclewiki.com/exercise/barbell-skullcrusher"
+  },
+  "Barbell Row": {
+   "pic": "barbell-row",
+   "video": "https://musclewiki.com/exercise/barbell-bent-over-row"
+  },
+  "Preacher Curl": {
+   "pic": "preacher-curl",
+   "video": "https://musclewiki.com/exercise/ez-bar-preacher-curl"
+  },
+  "Glute Ham Raise": {
+   "video": "https://musclewiki.com/exercise/glute-ham-raise"
+  },
+  "Overhead Barbell Press": {
+   "pic": "ohp",
+   "video": "https://musclewiki.com/exercise/barbell-overhead-press"
+  },
+  "Flat Dumbbell Press": {
+   "pic": "db-bench-press",
+   "video": "https://musclewiki.com/exercise/dumbbell-bench-press"
+  },
+  "Cable Fly": {
+   "pic": "cable-fly",
+   "video": "https://musclewiki.com/exercise/cable-pec-fly"
+  },
+  "Triceps Kickback (Cable)": {
+   "pic": "cable-tricep-kickback",
+   "video": "https://musclewiki.com/exercise/cable-tricep-kickback"
+  },
+  "Dumbbell Row": {
+   "pic": "single-arm-db-row",
+   "video": "https://musclewiki.com/exercise/dumbbell-single-arm-row"
+  },
+  "Cable Lat Pull-In": {
+   "video": "https://www.youtube.com/watch?v=vtUsS1ZispY"
+  },
+  "Barbell Shrug": {
+   "pic": "shrug",
+   "video": "https://musclewiki.com/exercise/barbell-shrug"
+  },
+  "Bayesian Cable Curl": {
+   "video": "https://musclewiki.com/exercise/cable-bilateral-bayesian-curl"
+  },
+  "Reverse Crunch": {
+   "pic": "reverse-crunches",
+   "video": "https://musclewiki.com/exercise/reverse-crunch"
+  },
+  "Bicycle Crunch": {
+   "pic": "bicycle-crunch",
+   "video": "https://musclewiki.com/exercise/bicycle-crunch"
+  },
+  "Dead Bug": {
+   "pic": "dead-bug",
+   "video": "https://musclewiki.com/exercise/dead-bug"
+  },
+  "Side Plank": {
+   "pic": "side-plank",
+   "still": true,
+   "video": "https://musclewiki.com/exercise/elbow-side-plank"
+  },
+  "Plank": {
+   "pic": "plank",
+   "still": true,
+   "video": "https://musclewiki.com/exercise/forearm-plank"
+  },
+  "Ab Wheel Rollout": {
+   "pic": "ab-wheel-rollout",
+   "video": "https://www.youtube.com/watch?v=yBg4UoOXxLo"
+  },
+  "Pallof Press": {
+   "pic": "cable-pallof-press",
+   "video": "https://musclewiki.com/exercise/cable-pallof-press"
+  },
+  "Cable Woodchop": {
+   "video": "https://musclewiki.com/exercise/cable-wood-chopper"
+  },
+  "Suitcase Carry": {
+   "pic": "suitcase-carry",
+   "still": true,
+   "video": "https://www.youtube.com/watch?v=OkE7zNxstwE"
+  },
+  "Bird Dog": {
+   "pic": "bird-dog",
+   "video": "https://musclewiki.com/exercise/bird-dog"
+  },
+  "Band Pallof Press": {
+   "pic": "banded-pallof-press",
+   "video": "https://musclewiki.com/exercise/band-pallof-press"
+  },
+  "Barbell Front Squat": {
+   "pic": "front-squat",
+   "video": "https://musclewiki.com/exercise/barbell-front-squat-olympic"
+  },
+  "Barbell Upright Row": {
+   "pic": "upright-row",
+   "video": "https://musclewiki.com/exercise/barbell-upright-row"
+  },
+  "Bent-Knee Leg Raise": {
+   "pic": "hanging-knee-raise",
+   "video": "https://musclewiki.com/exercise/hanging-knee-raises"
+  },
+  "Body Saw": {
+   "video": "https://www.youtube.com/watch?v=-zts6aLJOSM"
+  },
+  "Cable Anti-Rotation Hold": {
+   "video": "https://musclewiki.com/exercise/cable-pallof-press"
+  },
+  "Cable Hip Adduction": {
+   "video": "https://www.youtube.com/watch?v=SIQrpq6YnT8"
+  },
+  "Chest-Supported T-Bar Row": {
+   "video": "https://musclewiki.com/exercise/machine-chest-supported-t-bar-row"
+  },
+  "Chin-Up": {
+   "pic": "chin-ups",
+   "video": "https://musclewiki.com/exercise/chin-ups"
+  },
+  "Copenhagen Plank": {
+   "video": "https://www.youtube.com/watch?v=5cTh21BfXzI"
+  },
+  "Crunch": {
+   "pic": "crunches",
+   "video": "https://musclewiki.com/exercise/crunches"
+  },
+  "Dip": {
+   "pic": "dips",
+   "video": "https://musclewiki.com/exercise/parralel-bar-dips"
+  },
+  "Dumbbell Biceps Curl": {
+   "pic": "bicep-curl",
+   "video": "https://musclewiki.com/exercise/dumbbell-curl"
+  },
+  "Dumbbell Fly": {
+   "video": "https://musclewiki.com/exercise/dumbbell-chest-fly"
+  },
+  "Dumbbell Lat Pullover": {
+   "video": "https://musclewiki.com/exercise/dumbbell-pullover"
+  },
+  "Dumbbell Lunge": {
+   "pic": "db-lunge",
+   "video": "https://musclewiki.com/exercise/dumbbell-forward-lunge"
+  },
+  "Dumbbell Shoulder Press (Standing)": {
+   "pic": "dumbbell-shoulder-press",
+   "video": "https://musclewiki.com/exercise/dumbbell-overhead-press"
+  },
+  "Dumbbell Shrug": {
+   "pic": "db-shrug",
+   "video": "https://musclewiki.com/exercise/dumbbell-shrug"
+  },
+  "Dumbbell Skullcrusher": {
+   "pic": "db-skull-crusher",
+   "video": "https://musclewiki.com/exercise/dumbbell-skullcrusher"
+  },
+  "Dumbbell Sumo Squat": {
+   "pic": "db-sumo-squat",
+   "video": "https://musclewiki.com/exercise/dumbbell-sumo-squat"
+  },
+  "Farmer Carry": {
+   "pic": "dumbbell-farmers-walk",
+   "still": true,
+   "video": "https://musclewiki.com/exercise/kettlebell-farmers-carry"
+  },
+  "Goblet Squat": {
+   "pic": "goblet-squat",
+   "video": "https://musclewiki.com/exercise/dumbbell-goblet-squat"
+  },
+  "Good Morning": {
+   "pic": "good-morning",
+   "video": "https://musclewiki.com/exercise/barbell-low-bar-good-morning"
+  },
+  "Hollow Body Hold": {
+   "pic": "hollow-body-hold",
+   "still": true,
+   "video": "https://musclewiki.com/exercise/hollow-hold"
+  },
+  "Incline Dumbbell Curl": {
+   "pic": "incline-db-curl",
+   "video": "https://musclewiki.com/exercise/dumbbell-incline-curl"
+  },
+  "Landmine Twist": {
+   "video": "https://musclewiki.com/exercise/landmine-oblique-twist"
+  },
+  "Leg Press Calf Press": {
+   "video": "https://musclewiki.com/exercise/machine-horizontal-leg-press-calf-raise"
+  },
+  "Lying Leg Curl": {
+   "pic": "leg-curl",
+   "video": "https://musclewiki.com/exercise/machine-hamstring-curl"
+  },
+  "Lying Leg Raise": {
+   "pic": "lying-leg-raise",
+   "video": "https://musclewiki.com/exercise/laying-leg-raises"
+  },
+  "Machine Chest Press": {
+   "pic": "chest-press-machine",
+   "video": "https://musclewiki.com/exercise/machine-chest-press"
+  },
+  "Machine Crunch": {
+   "pic": "machine-seated-crunch",
+   "video": "https://musclewiki.com/exercise/machine-crunch"
+  },
+  "Machine Lateral Raise": {
+   "video": "https://www.youtube.com/watch?v=dTwa2piwU-A"
+  },
+  "Medicine Ball Woodchop": {
+   "video": "https://www.youtube.com/watch?v=fbdwUb14E3M"
+  },
+  "Nordic Ham Curl": {
+   "pic": "nordic-hamstring-curl",
+   "video": "https://musclewiki.com/exercise/nordic-hamstring-curl"
+  },
+  "Pendlay Row": {
+   "pic": "pendlay-row",
+   "video": "https://musclewiki.com/exercise/barbell-pronated-pendlay-row"
+  },
+  "Plank (Knees)": {
+   "video": "https://www.youtube.com/watch?v=iDSHokfXqyA"
+  },
+  "Plank Shoulder Tap": {
+   "video": "https://www.youtube.com/watch?v=sNmFn1qmT28"
+  },
+  "Plate-Weighted Decline Sit-Up": {
+   "video": "https://www.youtube.com/watch?v=AUvF2CiUyKg"
+  },
+  "Push-Up": {
+   "pic": "push-up",
+   "video": "https://www.youtube.com/watch?v=WDIpL0pjun0"
+  },
+  "Reverse Cable Fly": {
+   "pic": "cable-reverse-fly",
+   "video": "https://musclewiki.com/exercise/cable-high-reverse-fly"
+  },
+  "Russian Twist": {
+   "pic": "russian-twist",
+   "video": "https://musclewiki.com/exercise/dumbbell-russian-twist"
+  },
+  "Seated Cable Row": {
+   "pic": "seated-cable-row",
+   "video": "https://musclewiki.com/exercise/machine-seated-cable-row"
+  },
+  "Side Plank (Knees)": {
+   "video": "https://www.youtube.com/watch?v=lPNSAx6AwJA"
+  },
+  "Stability Ball Rollout": {
+   "video": "https://www.youtube.com/watch?v=g3-j-FYpIgQ"
+  },
+  "Standing Barbell Curl": {
+   "pic": "barbell-curl",
+   "video": "https://musclewiki.com/exercise/barbell-curl"
+  },
+  "Suitcase Hold": {
+   "video": "https://www.youtube.com/watch?v=65lk9s13UrI"
+  },
+  "Trap Bar Shrug": {
+   "video": "https://www.youtube.com/watch?v=1BV9upgyDAI"
+  }
+ }
+}

@@ -2,6 +2,7 @@
 /* Workouts. No build step and no dependencies.
    programs/*.json   what to do (in the repo, public)
    addons/core.json  short core workouts that can be added to any one day
+   demos/demos.json  a picture and a video link per exercise name
    localStorage      what was done (on this device only), under "workouts.log":
      {schema:1,
       sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
@@ -30,7 +31,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 /* ---------- storage ---------- */
 const LOG = 'workouts.log', UI = 'workouts.ui', SYNC = 'workouts.sync';
 let sync = null; // set once a GitHub repo is connected
-let programs = [], addons = [], log = { schema: 1, sessions: {}, settings: {} }, trouble = '';
+let programs = [], addons = [], demos = {}, log = { schema: 1, sessions: {}, settings: {} }, trouble = '';
 function load() {
   let raw = null, whole = false;
   try { sync = JSON.parse(localStorage.getItem(SYNC)); } catch {}
@@ -132,7 +133,7 @@ const rows = (x, e) => Math.max(x.sets, setsOf(e).at(-1)?.[0] || 0);
 function exercise(x, id, s, date) {
   const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), all = history(name, date, id), past = all.filter(h => h.sets.length), last = past.find(h => alike(h.reps, x.reps)), other = !last && past[0], noted = all.find(h => h.note), time = x.kind === 'time';
   const total = rows(x, e);
-  let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2><button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
+  let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2>${time ? '' : `<button class="txt" id="dm-${esc(x.id)}" data-a="demo" data-x="${esc(x.id)}" aria-label="Demo, ${esc(name)}">Demo</button>`}<button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
   if (!time) {
     h += `<p>${esc(target(x))}${x.rpeEarly ? `, RPE ${esc(x.rpeEarly)}` : ''}${x.rpeLast && x.rpeLast !== x.rpeEarly ? `, last set ${esc(x.rpeLast)}` : ''}</p>`;
     h += `<p>${[x.warmup && `${x.warmup} warm-up set${x.warmup === '1' ? '' : 's'}`, x.restMin && `rest ${x.restMin} min`].filter(Boolean).map(esc).join(', ')}</p>`;
@@ -264,6 +265,18 @@ function sheet(xid) {
       (name !== x.name ? `<button class="txt" id="usual" data-a="usual" data-x="${esc(xid)}" data-v="${esc(name)}">Make ${esc(name)} the usual here</button>` : '')) +
     '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets, r.unit))}</span>${r.note ? `<p class="nt">${esc(r.note)}</p>` : ''}</div>`).join('') : '<p class="sub">Nothing logged yet.</p>');
   if (!$('#sheet').open) $('#sheet').showModal();
+}
+
+// How a movement looks: two positions taking turns, and a video elsewhere. One with no link of its own gets a search.
+const picture = d => `demos/${d.pic}.webp`;
+function demoSheet(xid) {
+  const { x, e } = ctx(xid), name = e?.name || x.name, d = Object.hasOwn(demos, name) ? demos[name] : {}, own = /^https:\/\//.test(d.video);
+  const url = own ? d.video : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise form`)}`, away = (u, t) => `<a class="txt" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+  $('#sheet').innerHTML = `<div class="exh"><h2>${esc(name)}</h2><button class="txt" id="sh-x" data-a="close">Close</button></div>` +
+    (d.pic ? `<div class="demo${d.still ? ' still' : ''}"><img src="${esc(picture(d))}" alt="${esc(name)}, ${d.still ? 'the position to hold' : 'start and finish positions'}"></div>` : '') +
+    `<p class="see">${away(url, !own ? 'Search YouTube' : url.includes('youtube.com/') ? 'Watch on YouTube' : 'Watch on MuscleWiki')}</p>` +
+    (d.pic ? `<p class="by">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">RepDB (repdb.co)</a></p>` : '');
+  $('#sheet').showModal();
 }
 
 // Core workouts are picked for one day at a time.
@@ -518,6 +531,7 @@ const acts = {
   start() { const p = program(); begin({ p, d: dayOf(p, ui.wd), id: sid(p, dayOf(p, ui.wd)) }); save(); render(); },
   log(b) { logSet(b.dataset.x, +b.dataset.n); },
   info(b) { sheet(b.dataset.x); },
+  demo(b) { demoSheet(b.dataset.x); },
   close() { $('#sheet').close(); },
   swap(b) {
     const c = ctx(b.dataset.x), v = b.dataset.v;
@@ -584,12 +598,13 @@ addEventListener('online', retry);
   load();
   let hid = false; try { hid = localStorage.getItem('workouts.noinstall'); } catch {}
   $('#install').hidden = navigator.standalone !== false || !!hid; // only iPhone and iPad browsers have this property
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('demos')).catch(() => {});
   try {
     const get = async u => { const r = await fetch(u); if (!r.ok) throw r.status; return r.json(); };
     programs = await Promise.all((await get('programs/index.json')).map(id => get(`programs/${id}.json`)));
   } catch { $('#view').innerHTML = '<h1>No program loaded</h1><p class="sub">Open this once with a connection, and it will work offline after that.</p>'; return; }
   try { addons = (await (await fetch('addons/core.json')).json()).items; } catch {} // the day works without them
+  try { demos = (await (await fetch('demos/demos.json')).json()).items; } catch {}
   render();
   try { kept = await navigator.storage?.persisted?.() || await navigator.storage?.persist?.() || false; } catch {}
   if (ui.tab === 'prog') render();

@@ -103,6 +103,16 @@ select,.own input{font:inherit;color:inherit;min-height:44px;border:0;border-rad
 .nt{white-space:pre-wrap;overflow-wrap:anywhere}
 .ex .own-nt{color:var(--ink);margin-top:10px}
 textarea{display:block;width:100%;margin-top:10px;padding:10px 12px;border:0;border-radius:12px;background:var(--fill);color:inherit;font:inherit;resize:vertical;field-sizing:content;min-height:5.5em}
+.exh h2{flex:1}
+a{color:var(--acc)}
+.demo{width:100%;max-width:360px;aspect-ratio:1;margin:16px auto 0;border-radius:16px;overflow:hidden;background:#d8f0fd}
+.demo img{display:block;width:200%;height:100%;animation:demo 2.6s step-end infinite}
+.demo.still img{width:100%;animation:none}
+@keyframes demo{50%{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.demo:not(.still){max-width:none;aspect-ratio:2}.demo img{width:100%;animation:none}}
+.see{margin-top:12px}
+.see a{display:inline-flex;align-items:center;text-decoration:none}
+.by{color:var(--mute);font-size:14px;margin-top:4px}
 dialog .row{flex-wrap:wrap}
 dialog .row .nt{flex:1 0 100%;color:var(--mute);font-size:15px;margin-top:-10px}
 .core{display:block;width:100%;text-align:start;padding:14px 0;border-bottom:1px solid var(--line)}
