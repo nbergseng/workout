@@ -92,3 +92,5 @@ select,.own input{font:inherit;color:inherit;min-height:44px;border:0;border-rad
 .adj .ic{color:var(--mute)}
 .ask{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:12px;padding:10px 14px 4px;border-radius:12px;background:var(--fill)}
 .ask p{flex:1 0 100%;color:var(--ink)}
+.opt{margin-top:36px}
+.opt p{color:var(--mute);font-size:15px;margin-top:4px}

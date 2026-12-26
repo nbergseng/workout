@@ -5,7 +5,7 @@
      {schema:1,
       sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
                  goals: {"<exercise id>": sets},
-                 entries: {"<exercise id>": {name, muscle, reps, sets: {"1": {w, r, at}}}}}},
+                 entries: {"<exercise id>": {name, muscle, reps, optional, sets: {"1": {w, r, at}}}}}},
       settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
    A session belongs to a program day and a week, so opening the same workout twice in a week continues it. */
 
@@ -74,11 +74,14 @@ function program() {
 const dayOf = (p, wd) => p.days.find(d => d.weekday === wd);
 const sid = (p, d) => `${ui.week}_${p.id}_${d.id}`;
 const setsOf = e => Object.entries(e?.sets || {}).filter(([, s]) => s).map(([n, s]) => [+n, s]).sort((a, b) => a[0] - b[0]);
-const planned = d => d.exercises.reduce((n, x) => n + x.sets, 0);
-const progress = (p, d) => { const s = log.sessions[sid(p, d)]; return d.exercises.reduce((n, x) => n + Math.min(x.sets, setsOf(s?.entries?.[x.id]).length), 0); };
+// Optional exercises never count toward finishing a day.
+const main = d => d.exercises.filter(x => !x.optional), extras = d => d.exercises.filter(x => x.optional);
+const planned = d => main(d).reduce((n, x) => n + x.sets, 0);
+const progress = (p, d) => { const s = log.sessions[sid(p, d)]; return main(d).reduce((n, x) => n + Math.min(x.sets, setsOf(s?.entries?.[x.id]).length), 0); };
 const dayDate = wd => add(ui.week, (wd + 6) % 7);
 const timed = d => d.exercises.every(x => x.kind === 'time');
 const target = x => x.kind === 'time' ? `${x.minutes} min` : `${x.sets} × ${x.reps}${x.perSide ? ' each side' : ''}`;
+const open = (x, s) => { for (let n = 1; n <= x.sets; n++) if (!s?.entries?.[x.id]?.sets?.[n]) return true; return false; };
 
 // Every earlier time a movement was logged, in any program, newest first.
 function history(name, date, skip) {
@@ -154,39 +157,43 @@ function dayView(p) {
   const d = dayOf(p, ui.wd);
   if (!d) return h + '<h1>Rest day</h1><p class="sub">Nothing planned. Pick another day above to train anyway.</p>';
   const id = sid(p, d), s = log.sessions[id], live = ui.week === weekNow(), date = s?.date || (live ? today() : dayDate(ui.wd)), n = planned(d), k = progress(p, d), t = timed(d);
-  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min${d.exercises.some(x => x.sets !== x.plan) ? ' as planned' : ''}`)].filter(Boolean).map(esc).join(', ')}</p>`;
+  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min${main(d).some(x => x.sets !== x.plan) ? ' as planned' : ''}`)].filter(Boolean).map(esc).join(', ')}</p>`;
   if (!t) h += `<div class="bar"><i style="width:${k / n * 100}%"></i></div>`;
   if (d.warmup) h += `<p class="sub">Warm up: ${esc(d.warmup)}</p>`;
   if (!t && live && !s?.startedAt && k < n) h += '<button class="go" id="start" data-a="start">Start workout clock</button>';
-  h += '<div class="list">' + blocks(d.exercises).map(b => b.length > 1
+  const list = xs => '<div class="list">' + blocks(xs).map(b => b.length > 1
     ? `<div class="pair"><p>Back to back: one set of each, then rest</p>${b.map(x => exercise(x, id, s, date)).join('')}</div>`
     : exercise(b[0], id, s, date)).join('') + '</div>';
+  h += list(main(d));
   if (k === n) {
-    const ends = Object.values(s.entries).flatMap(setsOf).map(([, v]) => Date.parse(v.at)).filter(Boolean), min = Math.round((Math.max(...ends) - Date.parse(s.startedAt)) / 6e4);
-    h += `<p class="done">${t ? 'Ride logged.' : `All ${n} sets done${min > 0 && min < 240 ? ` in ${count(min, 'minute')}` : ''}.`}</p>`;
+    const sets = xs => xs.flatMap(x => setsOf(s.entries[x.id])), last = xs => Math.max(...sets(xs).map(([, v]) => Date.parse(v.at))), mins = xs => Math.round((last(xs) - Date.parse(s.startedAt)) / 6e4), good = m => m > 0 && m < 240;
+    const m = mins(main(d)), more = sets(extras(d)).length, all = mins(d.exercises);
+    h += `<p class="done">${t ? 'Ride logged.' : `All ${n} sets done${good(m) ? ` in ${count(m, 'minute')}` : ''}.`}</p>`;
+    if (more) h += `<p class="sub">Plus ${count(more, 'optional set')}${good(all) && all > m ? `, ${count(all, 'minute')} in all` : ''}.</p>`;
     if (backupDue()) h += '<p class="sub">It has been a while since your last backup.</p><button class="txt" id="backup" data-a="backup">Back up your log</button>';
   }
+  if (extras(d).length) h += `<div class="opt"><h2>Optional</h2><p>The day is complete without these.</p></div>${list(extras(d))}`;
   return h;
 }
-const GROUPS = [['Upper body', ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']], ['Legs', ['Quads', 'Hamstrings and glutes', 'Calves']], ['Core', ['Abs']]];
+const GROUPS = [['Upper body', ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']], ['Legs', ['Quads', 'Hamstrings and glutes', 'Inner thighs', 'Calves']], ['Core', ['Abs']]];
 function weekView(p) {
-  const plan = {}, did = {}; let sum = 0, total = 0, ride = 0;
-  for (const d of p.days) for (const x of d.exercises) if (x.muscle) { plan[x.muscle] = (plan[x.muscle] || 0) + x.sets; total += x.sets; }
+  const plan = {}, did = {}; let sum = 0, total = 0, more = 0, ride = 0;
+  for (const d of p.days) for (const x of main(d)) if (x.muscle) { plan[x.muscle] = (plan[x.muscle] || 0) + x.sets; total += x.sets; }
   for (const [k, s] of Object.entries(log.sessions)) if (k.startsWith(ui.week)) for (const e of Object.values(s.entries || {})) {
     const l = setsOf(e);
-    if (e?.muscle) { did[e.muscle] = (did[e.muscle] || 0) + l.length; sum += l.length; } else ride += l.reduce((n, [, x]) => n + (x.min || 0), 0);
+    if (e?.muscle) { did[e.muscle] = (did[e.muscle] || 0) + l.length; e.optional ? more += l.length : sum += l.length; } else ride += l.reduce((n, [, x]) => n + (x.min || 0), 0);
   }
   const known = GROUPS.flatMap(g => g[1]), other = [...new Set([...Object.keys(plan), ...Object.keys(did)])].filter(m => !known.includes(m));
-  const max = Math.max(1, ...Object.values(plan), ...Object.values(did)), of = (o, ms) => ms.reduce((n, m) => n + (o[m] || 0), 0);
-  return weekHead() + `<h1>${sum} of ${count(total, 'set')}</h1><p class="sub">${esc(p.name)}${ride ? `, plus ${ride} min on the bike` : ''}</p>` +
+  const max = Math.max(1, ...Object.values(plan), ...Object.values(did)), of = (o, ms) => ms.reduce((n, m) => n + (o[m] || 0), 0), done = (x, y) => y ? `${x} of ${y}` : `${x} extra`;
+  return weekHead() + `<h1>${sum} of ${count(total, 'set')}</h1><p class="sub">${esc(p.name)}${more ? `, plus ${count(more, 'optional set')}` : ''}${ride ? `, plus ${ride} min on the bike` : ''}</p>` +
     [...GROUPS, ['Other', other]].map(([g, ms]) => {
       ms = ms.filter(m => plan[m] || did[m]);
-      return ms.length ? `<section class="grp"><h2><span>${esc(g)}</span><span>${of(did, ms)} of ${of(plan, ms)}</span></h2>` + ms.map(m => {
+      return ms.length ? `<section class="grp"><h2><span>${esc(g)}</span><span>${done(of(did, ms), of(plan, ms))}</span></h2>` + ms.map(m => {
         const x = did[m] || 0, y = plan[m] || 0, w = Math.max(x, y);
-        return `<div class="m"><span>${esc(m)}</span><div class="bar"><div class="pl" style="width:${w / max * 100}%"><i style="width:${x / w * 100}%"></i></div></div><span>${x} of ${y}</span></div>`;
+        return `<div class="m"><span>${esc(m)}</span><div class="bar"><div class="pl" style="width:${w / max * 100}%"><i style="width:${x / w * 100}%"></i></div></div><span>${done(x, y)}</span></div>`;
       }).join('') + '</section>' : '';
     }).join('') +
-    '<p class="note">Working sets only, each counted once under its main muscle. Shrugs count as back, face pulls and reverse flies as shoulders.</p>';
+    '<p class="note">Working sets only, each counted once under its main muscle. Shrugs count as back, face pulls and reverse flies as shoulders. Optional sets count for a muscle once you log them.</p>';
 }
 const backupDue = () => { const b = log.settings.backupAt; return Object.keys(log.sessions).length > 5 && (!b || Date.now() - Date.parse(b) > 30 * 864e5); };
 let kept = null; // whether the browser has promised not to clear this log by itself
@@ -194,7 +201,7 @@ function progView() {
   ui.week = weekNow();
   const p = program(), n = Object.values(log.sessions).filter(s => Object.values(s.entries || {}).some(e => setsOf(e).length)).length, b = log.settings.backupAt;
   return `<h1>${esc(p.name)}</h1><p class="sub">Pick a different day for any workout, and it trades places with what was there.</p>` +
-    '<div class="list">' + WEEK.map(w => dayOf(p, w)).filter(Boolean).map(d => `<section class="day"><div class="dayh"><h2>${esc(d.name)}</h2><select id="w-${esc(d.id)}" data-d="${esc(d.id)}" aria-label="Day for ${esc(d.name)}">${WEEK.map(w => `<option value="${w}"${w === d.weekday ? ' selected' : ''}>${DAYS[w]}</option>`).join('')}</select></div><ul>${d.exercises.map(x => `<li><span>${esc(x.name)}</span><span>${esc(target(x))}</span></li>`).join('')}</ul></section>`).join('') + '</div>' +
+    '<div class="list">' + WEEK.map(w => dayOf(p, w)).filter(Boolean).map(d => `<section class="day"><div class="dayh"><h2>${esc(d.name)}</h2><select id="w-${esc(d.id)}" data-d="${esc(d.id)}" aria-label="Day for ${esc(d.name)}">${WEEK.map(w => `<option value="${w}"${w === d.weekday ? ' selected' : ''}>${DAYS[w]}</option>`).join('')}</select></div><ul>${d.exercises.map(x => `<li><span>${esc(x.name)}</span><span>${esc(target(x))}${x.optional ? ', optional' : ''}</span></li>`).join('')}</ul></section>`).join('') + '</div>' +
     (programs.length > 1 ? '<section class="grp"><h2>Switch program</h2>' + programs.map(q => `<button class="pick" id="p-${esc(q.id)}" data-a="prog" data-v="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join('') + '<p class="note">Last time’s numbers follow the exercise and its rep range, so they carry over between programs.</p></section>' : '') +
     `<section class="grp"><h2>Your log</h2><p>${count(n, 'workout')} on this device. ${b ? `Last backup ${esc(nice(iso(new Date(b))))}.` : 'No backup yet.'}</p>${kept === false ? '<p class="sub">This browser may clear the log by itself, so back it up often.</p>' : ''}
     <div class="act"><button class="txt" id="backup" data-a="backup">Back up to a file</button><button class="txt" id="restore" data-a="restore">Restore from a file</button></div><p class="sub" id="said" role="status">${esc(said)}</p></section>`;
@@ -231,7 +238,7 @@ function sheet(xid) {
 function session(c) {
   return log.sessions[c.id] ||= { date: ui.week === weekNow() ? today() : dayDate(ui.wd), programId: c.p.id, dayId: c.d.id, dayName: c.d.name, unit: 'lb', goals: Object.fromEntries(c.d.exercises.filter(x => x.kind !== 'time').map(x => [x.id, x.sets])), entries: {} };
 }
-function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', ...(c.x.reps && { reps: c.x.reps }), sets: {} }; }
+function entry(c) { return session(c).entries[c.x.id] ||= { name: c.x.name, muscle: c.x.muscle || '', ...(c.x.reps && { reps: c.x.reps }), ...(c.x.optional && { optional: true }), sets: {} }; }
 function begin(c) {
   const s = session(c);
   if (ui.week !== weekNow() || s.startedAt || timed(c.d)) return;
@@ -278,10 +285,12 @@ function logSet(xid, n) {
   entry(c).sets[n] = { ...v, at: new Date().toISOString() };
   save();
   if (ui.week === weekNow() && !timed(c.d)) {
-    const pair = c.x.pair && blocks(c.d.exercises).find(b => b.includes(c.x)), open = x => n <= x.sets && !log.sessions[c.id].entries[x.id]?.sets?.[n];
-    const next = pair && pair.find(open), all = progress(c.p, c.d) >= planned(c.d);
+    const pair = c.x.pair && blocks(c.d.exercises).find(b => b.includes(c.x)), free = x => n <= x.sets && !log.sessions[c.id].entries[x.id]?.sets?.[n];
+    const next = pair && pair.find(free), all = progress(c.p, c.d) >= planned(c.d);
     ui.rest = all ? null : next ? { at: Date.now(), next: log.sessions[c.id].entries[next.id]?.name || next.name } : c.x.restMin ? { at: Date.now(), min: c.x.restMin } : null;
     if (all) ui.live = null;
+    // An extra after the day is done brings the rest timer back, with the clock beside it only while resting.
+    if (all && c.x.optional && extras(c.d).some(x => open(x, log.sessions[c.id]))) ui.rest = { at: Date.now(), min: c.x.restMin, extra: c.id };
   }
   render();
 }
@@ -295,7 +304,7 @@ function setCount(c, n) {
   const s = session(c);
   (s.goals ||= Object.fromEntries(c.d.exercises.map(x => [x.id, x.sets])))[c.x.id] = n;
   ui.ask = null; ui.hint = null; save();
-  if (ui.week === weekNow() && c.s?.startedAt && c.s.date === today()) { // the clock follows whether anything is left to do
+  if (!c.x.optional && ui.week === weekNow() && c.s?.startedAt && c.s.date === today()) { // the clock follows whether anything is left to do
     const p = program(), d = p.days.find(d => d.id === c.d.id);
     if (progress(p, d) >= planned(d)) { ui.live = null; ui.rest = null; } else if (!ui.live) ui.live = c.id;
   }
@@ -312,10 +321,11 @@ function fewer(xid, n) {
 /* ---------- the bar: rest since the last set, and the workout clock ----------
    Both count from saved times, so they are right after the phone sleeps. */
 function tick() {
-  const r = ui.rest, start = Date.parse(log.sessions[ui.live]?.startedAt), run = start ? Math.floor((Date.now() - start) / 1000) : -1, bar = $('#bar');
+  const r = ui.rest, at = ui.live || r?.extra, start = Date.parse(log.sessions[at]?.startedAt), run = start ? Math.floor((Date.now() - start) / 1000) : -1, bar = $('#bar');
   if (run > 4 * 3600) { ui.live = null; ui.rest = null; return keep(); }
-  const s = r ? Math.floor((Date.now() - r.at) / 1000) : -1, resting = r && s < 900, lo = parseFloat(r?.min) * 60, limit = programs.find(p => ui.live?.includes(`_${p.id}_`))?.targetMin;
-  bar.hidden = !resting && run < 0;
+  const s = r ? Math.floor((Date.now() - r.at) / 1000) : -1, resting = r && s < (r.extra ? 300 : 900), lo = parseFloat(r?.min) * 60, limit = programs.find(p => at?.includes(`_${p.id}_`))?.targetMin;
+  if (r && !resting) { ui.rest = null; keep(); }
+  bar.hidden = !resting && (run < 0 || !ui.live);
   if (bar.hidden) return awake(false);
   $('#bar-t').textContent = !resting || r.next ? '' : clock(s);
   $('#bar-l').textContent = !resting ? 'Workout clock' : r.next ? `Now: ${r.next}` : s < lo ? `Rest ${r.min} min` : 'Ready for the next set';
@@ -360,7 +370,7 @@ function restore(text) {
     if (!here.startedAt && s.startedAt) here.startedAt = s.startedAt;
     for (const [x, e] of Object.entries(s.entries || {})) if (/^[\w-]+$/.test(x)) for (const [k, v] of Object.entries(e?.sets || {})) {
       if (!(okCount(+k)) || !okSet(v)) continue;
-      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), sets: {} }, old = mineE.sets[k];
+      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), ...(e.optional && { optional: true }), sets: {} }, old = mineE.sets[k];
       if (!old || Date.parse(v.at) > Date.parse(old.at)) { mineE.sets[k] = v; got = 1; }
     }
     n += got;

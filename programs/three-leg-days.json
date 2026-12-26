@@ -78,6 +78,34 @@
             "Hanging Leg Raise"
           ],
           "pair": "a"
+        },
+        {
+          "id": "hip-thrust",
+          "name": "Hip Thrust",
+          "muscle": "Hamstrings and glutes",
+          "sets": 2,
+          "reps": "8–12",
+          "warmup": "0–1",
+          "restMin": "2",
+          "subs": [
+            "Romanian Deadlift",
+            "45° Back Extension"
+          ],
+          "optional": true
+        },
+        {
+          "id": "hip-adduction",
+          "name": "Hip Adduction",
+          "muscle": "Inner thighs",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Cable Hip Adduction",
+            "Dumbbell Sumo Squat"
+          ],
+          "optional": true
         }
       ]
     },
@@ -170,6 +198,34 @@
             "Dumbbell Skullcrusher"
           ],
           "pair": "b"
+        },
+        {
+          "id": "ez-bar-biceps-curl",
+          "name": "EZ-Bar Biceps Curl",
+          "muscle": "Biceps",
+          "sets": 2,
+          "reps": "8–12",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Biceps Curl",
+            "Cable Curl"
+          ],
+          "optional": true
+        },
+        {
+          "id": "rope-facepull",
+          "name": "Rope Facepull",
+          "muscle": "Shoulders",
+          "sets": 2,
+          "reps": "15–20",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Reverse Pec Deck",
+            "Reverse Cable Fly"
+          ],
+          "optional": true
         }
       ]
     },
@@ -234,6 +290,34 @@
             "Bent-Knee Leg Raise"
           ],
           "pair": "a"
+        },
+        {
+          "id": "leg-extension",
+          "name": "Leg Extension",
+          "muscle": "Quads",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Goblet Squat",
+            "Dumbbell Lunge"
+          ],
+          "optional": true
+        },
+        {
+          "id": "standing-calf-raise",
+          "name": "Standing Calf Raise",
+          "muscle": "Calves",
+          "sets": 2,
+          "reps": "10–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Seated Calf Raise",
+            "Leg Press Calf Press"
+          ],
+          "optional": true
         }
       ]
     },
@@ -354,6 +438,34 @@
             "Preacher Curl"
           ],
           "pair": "c"
+        },
+        {
+          "id": "cable-lat-pullover",
+          "name": "Cable Lat Pullover",
+          "muscle": "Back",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Dumbbell Lat Pullover",
+            "Cable Lat Pull-In"
+          ],
+          "optional": true
+        },
+        {
+          "id": "overhead-triceps-extension",
+          "name": "Overhead Triceps Extension",
+          "muscle": "Triceps",
+          "sets": 2,
+          "reps": "10–12",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "EZ-Bar Skullcrusher",
+            "Dumbbell Skullcrusher"
+          ],
+          "optional": true
         }
       ]
     },
@@ -419,6 +531,34 @@
             "Leg Press Calf Press"
           ],
           "pair": "a"
+        },
+        {
+          "id": "leg-extension",
+          "name": "Leg Extension",
+          "muscle": "Quads",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Goblet Squat",
+            "Dumbbell Lunge"
+          ],
+          "optional": true
+        },
+        {
+          "id": "cable-crunch",
+          "name": "Cable Crunch",
+          "muscle": "Abs",
+          "sets": 2,
+          "reps": "10–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Plate-Weighted Decline Sit-Up",
+            "Hanging Leg Raise"
+          ],
+          "optional": true
         }
       ]
     },
@@ -497,6 +637,34 @@
             "EZ-Bar Skullcrusher"
           ],
           "pair": "a"
+        },
+        {
+          "id": "dumbbell-lateral-raise",
+          "name": "Dumbbell Lateral Raise",
+          "muscle": "Shoulders",
+          "sets": 2,
+          "reps": "12–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Cable Lateral Raise",
+            "Machine Lateral Raise"
+          ],
+          "optional": true
+        },
+        {
+          "id": "hanging-leg-raise",
+          "name": "Hanging Leg Raise",
+          "muscle": "Abs",
+          "sets": 2,
+          "reps": "10–15",
+          "warmup": "0–1",
+          "restMin": "1–2",
+          "subs": [
+            "Roman Chair Leg Raise",
+            "Bent-Knee Leg Raise"
+          ],
+          "optional": true
         }
       ]
     },

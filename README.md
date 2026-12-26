@@ -29,7 +29,8 @@ Programs are JSON in `programs/`. To add one, drop in `programs/<id>.json` and a
 
 - `weekday` is 0 for Sunday to 6 for Saturday.
 - Neighbours with the same `pair` letter are done back to back.
-- Optional: `note`, `rpeEarly`, `rpeLast`, `technique` (for the last set), `perSide`, and `"kind": "time"` with `minutes` for cardio.
+- `"optional": true` puts an exercise under Optional: it can be logged, but the day and the weekly plan are complete without it.
+- Other fields you can add: `note`, `rpeEarly`, `rpeLast`, `technique` (for the last set), `perSide`, and `"kind": "time"` with `minutes` for cardio.
 - Keep a day's `id` and an exercise's `id` once something is logged under them. History follows the exercise's `name`, so spell it the same way across programs. Last time's numbers fill in only where the rep ranges are close, so a set of 12 never prefills a set of 5.
 
 ## Tests
