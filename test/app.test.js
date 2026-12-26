@@ -12,7 +12,8 @@ function open(at, ls = {}, o = {}) {
   w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   if (o.standalone != null) w.navigator.standalone = o.standalone;
   const shared = []; w.navigator.canShare = () => true; w.navigator.share = async x => { shared.push(await new Promise(r => { const f = new w.FileReader(); f.onload = () => r(f.result); f.readAsText(x.files[0]); })); };
-  w.fetch = async u => ({ ok: true, json: async () => JSON.parse(file(u)) });
+  w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
+  w.fetch = async (u, q) => u.startsWith('https://api.github.com/') ? hub(u.slice(22), q) : { ok: true, json: async () => JSON.parse(file(u)) };
   w.eval(file('app.js') + ';window.__t={restore,render}');
   const $ = s => { const e = d.querySelector(s); A(e, 'missing ' + s); return e; };
   return { w, $, d, shared, skip: ms => off += ms, tap: s => $(s).click(), txt: () => $('#view').textContent, log: () => JSON.parse(w.localStorage.getItem('workouts.log')),
@@ -20,6 +21,22 @@ function open(at, ls = {}, o = {}) {
     change: (s, v) => { const e = $(s); if (v != null) e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); },
     set(x, n, a, b) { this.type(`#w-${x}-${n}`, a); this.type(`#r-${x}-${n}`, b); this.tap(`#c-${x}-${n}`); },
     ls: () => Object.fromEntries(Object.keys(w.localStorage).map(k => [k, w.localStorage.getItem(k)])) };
+}
+// A stand-in for GitHub's contents API: one repo, one file, versions checked the way GitHub does.
+const gh = { online: true, token: 'tok', priv: true, write: true, text: null, v: 0, puts: 0, calls: [] };
+async function hub(u, q = {}) {
+  gh.calls.push(`${q.method || 'GET'} ${u}`);
+  if (!gh.online) throw new TypeError('offline');
+  const say = (status, d) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => d, text: async () => d });
+  if (q.headers.Authorization !== `Bearer ${gh.token}`) return say(401);
+  if (!u.startsWith('/repos/me/log')) return say(404);
+  if (u === '/repos/me/log') return say(200, { private: gh.priv });
+  if (q.method !== 'PUT') return gh.text === null ? say(404) : q.headers.Accept.includes('raw') ? say(200, gh.text) : say(200, { sha: `v${gh.v}`, ...(gh.big ? { encoding: 'none', content: '' } : { encoding: 'base64', content: Buffer.from(gh.text).toString('base64').replace(/(.{60})/g, '$1\n') }) });
+  if (!gh.write) return say(403);
+  const b = JSON.parse(q.body);
+  if (gh.text !== null && !b.sha) return say(422);
+  if (gh.text !== null && b.sha !== `v${gh.v}`) return say(409);
+  gh.text = Buffer.from(b.content, 'base64').toString(); gh.puts++; return say(200, { content: { sha: `v${++gh.v}` } });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms)), ok = n => console.log('ok  ' + n);
 (async () => {
@@ -70,6 +87,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), ok = n => console.log('o
   p.tap('#t-prog'); A.match(p.txt(), /Hip Thrust2 × 8–12, optional/); p.tap('#backup'); await wait(80); const o = open('2026-12-23T22:00:00-08:00'); await wait(40); o.w.__t.restore(p.shared[0]); o.tap('#t-week'); A.match(o.txt(), /12 of 88 sets/); A.match(o.txt(), /plus 6 optional sets/); ok('backup carries optional sets');
   p = open('2027-01-01T18:00:00-08:00', p.ls()); await wait(40); A.match(p.txt(), /Leg Extension.*Last time, Dec 23, 2026: 90 × 15, 14/); ok('an extra keeps its history on another day');
   p = open('2026-12-26T18:00:00-08:00', { 'workouts.log': JSON.stringify({ schema: 1, sessions: { '2026-12-21_three-leg-days_full-body': { date: '2026-12-26', programId: 'three-leg-days', dayId: 'full-body', goals: { 'bench-press': 2 }, entries: { 'bench-press': { name: 'Bench Press', muscle: 'Chest', reps: '10–12', sets: { 1: { w: 100, r: 10, at: '2026-12-26T17:00:00Z' } } } } } }, settings: {} }) }); await wait(40); A.match(p.txt(), /1 of 12 sets/); A(p.$('#c-hanging-leg-raise-2')); ok('a log from before optional exercises still opens');
+  // saving to GitHub
+  const link = async (p, repo = 'https://github.com/me/log.git', token = 'tok') => { p.tap('#t-prog'); p.tap('#gh-open'); p.type('#gh-repo', repo); p.type('#gh-token', token); p.tap('#gh-go'); await wait(30); };
+  const S1 = '2026-12-21_three-leg-days_full-body', on = () => JSON.parse(gh.text).sessions[S1].entries;
+  p = open('2026-12-26T09:00:00-08:00'); await wait(40); p.set('bench-press', 1, '115', '12'); p.tap('#i-cable-curl'); p.$('#own').value = 'Curl “é”'; p.tap('#own-go'); p.tap('#t-prog'); p.tap('#gh-open');
+  p.tap('#gh-no'); await link(p, 'me/log', 'bad'); A.match(p.txt(), /refused the token/); p.tap('#gh-no'); await link(p, 'me/other'); A.match(p.txt(), /cannot see me\/other/); p.tap('#gh-no');
+  gh.priv = false; await link(p); A.match(p.txt(), /is public/); p.tap('#gh-no'); gh.priv = true; gh.write = false; await link(p); A.match(p.txt(), /cannot write there/); p.tap('#gh-no'); gh.write = true; A.equal(p.w.localStorage.getItem('workouts.sync'), null); A.equal(gh.text, null); ok('GitHub: bad token, wrong repo, public repo and read-only token are refused, and nothing is kept');
+  await link(p); A.match(p.txt(), /Last saved to me\/log Dec 26, 9:00/); A.equal(on()['bench-press'].sets[1].w, 115); A.equal(on()['cable-curl'].name, 'Curl “é”'); A(!gh.text.includes('tok')); A(!p.w.localStorage.getItem('workouts.log').includes('tok')); p.tap('#backup'); await wait(60); A(!p.shared.at(-1).includes('tok')); ok('GitHub: connects and saves; the token is in no file');
+  await wait(550); let puts = gh.puts; p.tap('#t-day'); p.set('bench-press', 2, '115', '11'); await wait(550); A.equal(gh.puts, puts); p.skip(601e3); await wait(550); A.equal(gh.puts, puts + 1); A.equal(on()['bench-press'].sets[2].r, 11); await wait(600); A.equal(gh.puts, puts + 1); ok('GitHub: saves at most every ten minutes, and only when something changed');
+  gh.online = false; p.set('bench-press', 3, '115', '10'); p.skip(601e3); await wait(550); p.tap('#t-prog'); A.match(p.txt(), /Newer changes are waiting/); A.equal(p.$('#alert').textContent, ''); gh.online = true; p.skip(31e3); p.w.dispatchEvent(new p.w.Event('online')); await wait(600); A.equal(on()['bench-press'].sets[3].r, 10); ok('GitHub: offline waits, then saves when back');
+  puts = gh.puts; p.tap('#t-day'); for (const [x, n] of [['barbell-back-squat', 3], ['chest-supported-row', 3], ['cable-curl', 2], ['triceps-pressdown', 2]]) for (let i = 1; i <= n; i++) p.set(x, i, '50', '12'); await wait(40); A.equal(gh.puts, puts + 1); A.equal(on()['triceps-pressdown'].sets[2].w, 50); ok('GitHub: finishing a workout saves at once');
+  const two = open('2026-12-26T12:00:00-08:00'); await wait(40); await link(two); A.match(two.txt(), /1 workout on this device/); two.tap('#t-day'); two.set('dumbbell-lateral-raise', 1, '20', '15'); two.tap('#t-prog'); two.tap('#gh-now'); await wait(40);
+  p.set('hanging-leg-raise', 1, '0', '12'); p.tap('#t-prog'); p.tap('#gh-now'); await wait(40); A(on()['dumbbell-lateral-raise'].sets[1] && on()['hanging-leg-raise'].sets[1]); p.tap('#t-week'); A.match(p.txt(), /plus 2 optional sets/); ok('GitHub: a new device gets the log, and two devices merge');
+  gh.big = true; const lost = p.ls(); delete lost['workouts.log']; const three = open('2026-12-26T13:00:00-08:00', lost); await wait(650); A.match(three.txt(), /13 of 88 sets/); A.equal(on()['bench-press'].sets[1].w, 115); gh.big = false; ok('GitHub: if this browser loses its log, it comes back and never overwrites the copy');
+  gh.token = 'new'; p.tap('#t-day'); p.tap('#more-bench-press'); p.skip(601e3); await wait(550); A.match(p.$('#alert').textContent, /not reaching GitHub.*expired/); const calls = gh.calls.length; p.skip(601e3); await wait(550); A.equal(gh.calls.length, calls); p.tap('#t-prog'); p.tap('#gh-off'); A.equal(p.w.localStorage.getItem('workouts.sync'), null); A.equal(p.$('#alert').textContent, ''); await wait(20); ok('GitHub: an expired token says so and stops trying; disconnect forgets it');
+  gh.token = 'tok'; const good = gh.text; gh.text = '{"mine":1}'; p.tap('#t-prog'); await link(p); A.match(p.txt(), /not a workout log, so it was left alone/); A.equal(gh.text, '{"mine":1}'); gh.text = good; ok('GitHub: a file that is not a log is never overwritten');
   p = open('2026-12-27T09:00:00-08:00', { 'workouts.log': '{broken' }); await wait(40); A.match(p.$('#alert').textContent, /could not be read/); A.equal(p.w.localStorage.getItem('workouts.log.damaged'), '{broken'); ok('damaged log is kept aside');
   A.deepEqual(errs, []); console.log('all passed'); process.exit(0);
 })().catch(e => { console.error('FAILED', e, errs); process.exit(1); });

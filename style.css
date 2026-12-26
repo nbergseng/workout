@@ -94,3 +94,8 @@ select,.own input{font:inherit;color:inherit;min-height:44px;border:0;border-rad
 .ask p{flex:1 0 100%;color:var(--ink)}
 .opt{margin-top:36px}
 .opt p{color:var(--mute);font-size:15px;margin-top:4px}
+.hint{color:var(--warn)}
+.ghf{margin:12px 0;padding:14px 16px 4px;border-radius:16px;background:var(--fill);max-width:480px}
+.ghf label{display:block;margin-top:12px;font-weight:600;font-size:15px}
+.ghf input{width:100%;min-height:48px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
+.ghf .act{margin-top:8px}

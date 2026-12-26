@@ -4,6 +4,12 @@ A small workout log for a phone. Static files, no build step, no dependencies. W
 
 The programs here are public. Logged weights are not in this repo: they stay in `localStorage` on the phone, and the Program page backs them up to a file and restores them.
 
+## Saving the log to a private repo
+
+On the Program page, connect a private repo with a fine-grained token limited to that repo, Contents set to read and write. The app then keeps `log.json` there: at the end of a workout, every ten minutes while there are changes, and when it is opened or back online. If two devices write, their logs are merged.
+
+The token stays in this browser's storage and is never in a backup or in `log.json`. Every site under the same `github.io` address shares that storage, so only keep code you trust there.
+
 The plus and minus under each exercise change the number of sets for that one workout. The next week starts from the plan again.
 
 ## Change or add a program

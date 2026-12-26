@@ -7,6 +7,8 @@
                  goals: {"<exercise id>": sets},
                  entries: {"<exercise id>": {name, muscle, reps, optional, sets: {"1": {w, r, at}}}}}},
       settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
+   "workouts.sync", kept apart so that no backup ever holds the token:
+     {repo, token, sha, rev, done, at, stop}
    A session belongs to a program day and a week, so opening the same workout twice in a week continues it. */
 
 /* ---------- helpers ---------- */
@@ -25,22 +27,28 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 /* ---------- storage ---------- */
-const LOG = 'workouts.log', UI = 'workouts.ui';
+const LOG = 'workouts.log', UI = 'workouts.ui', SYNC = 'workouts.sync';
+let sync = null; // set once a GitHub repo is connected
 let programs = [], log = { schema: 1, sessions: {}, settings: {} }, trouble = '';
 function load() {
-  let raw = null;
+  let raw = null, whole = false;
+  try { sync = JSON.parse(localStorage.getItem(SYNC)); } catch {}
   try {
     raw = localStorage.getItem(LOG);
-    if (raw) { const l = JSON.parse(raw); log = { schema: 1, sessions: l.sessions || {}, settings: l.settings || {} }; }
+    if (raw) { const l = JSON.parse(raw); log = { schema: 1, sessions: l.sessions || {}, settings: l.settings || {} }; whole = true; }
   } catch {
     if (raw) { try { localStorage.setItem(`${LOG}.damaged`, raw); } catch {} }
     trouble = raw ? 'Your saved log could not be read. A copy was kept; restore from a backup on the Program page.' : 'This browser is blocking storage, so nothing you log will be kept.';
   }
+  // Without a readable log here, the copy on GitHub has to be fetched before anything is written over it.
+  if (sync && !whole) { sync.sha = null; sync.rev = (sync.done || 0) + 1; }
 }
+const keepSync = () => { try { sync ? localStorage.setItem(SYNC, JSON.stringify(sync)) : localStorage.removeItem(SYNC); } catch {} };
+const alertText = () => trouble || (sync?.stop ? `Your log is not reaching GitHub. ${sync.stop} See the Program page.` : '');
 function save() {
-  try { localStorage.setItem(LOG, JSON.stringify(log)); trouble = ''; }
+  try { localStorage.setItem(LOG, JSON.stringify(log)); trouble = ''; if (sync) { sync.rev = (sync.rev || 0) + 1; keepSync(); } }
   catch { trouble = 'That did not save: storage on this device is full or blocked. Back up your log from the Program page.'; }
-  $('#alert').textContent = trouble;
+  $('#alert').textContent = alertText();
 }
 const fresh = () => ({ stamp: today(), tab: 'day', week: monday(today()), wd: new Date().getDay(), drafts: {}, hint: null, rest: null, live: null });
 let ui = null;
@@ -195,7 +203,7 @@ function weekView(p) {
     }).join('') +
     '<p class="note">Working sets only, each counted once under its main muscle. Shrugs count as back, face pulls and reverse flies as shoulders. Optional sets count for a muscle once you log them.</p>';
 }
-const backupDue = () => { const b = log.settings.backupAt; return Object.keys(log.sessions).length > 5 && (!b || Date.now() - Date.parse(b) > 30 * 864e5); };
+const backupDue = () => { const b = log.settings.backupAt; if (sync && !sync.stop) return false; return Object.keys(log.sessions).length > 5 && (!b || Date.now() - Date.parse(b) > 30 * 864e5); };
 let kept = null; // whether the browser has promised not to clear this log by itself
 function progView() {
   ui.week = weekNow();
@@ -203,15 +211,26 @@ function progView() {
   return `<h1>${esc(p.name)}</h1><p class="sub">Pick a different day for any workout, and it trades places with what was there.</p>` +
     '<div class="list">' + WEEK.map(w => dayOf(p, w)).filter(Boolean).map(d => `<section class="day"><div class="dayh"><h2>${esc(d.name)}</h2><select id="w-${esc(d.id)}" data-d="${esc(d.id)}" aria-label="Day for ${esc(d.name)}">${WEEK.map(w => `<option value="${w}"${w === d.weekday ? ' selected' : ''}>${DAYS[w]}</option>`).join('')}</select></div><ul>${d.exercises.map(x => `<li><span>${esc(x.name)}</span><span>${esc(target(x))}${x.optional ? ', optional' : ''}</span></li>`).join('')}</ul></section>`).join('') + '</div>' +
     (programs.length > 1 ? '<section class="grp"><h2>Switch program</h2>' + programs.map(q => `<button class="pick" id="p-${esc(q.id)}" data-a="prog" data-v="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join('') + '<p class="note">Last time’s numbers follow the exercise and its rep range, so they carry over between programs.</p></section>' : '') +
-    `<section class="grp"><h2>Your log</h2><p>${count(n, 'workout')} on this device. ${b ? `Last backup ${esc(nice(iso(new Date(b))))}.` : 'No backup yet.'}</p>${kept === false ? '<p class="sub">This browser may clear the log by itself, so back it up often.</p>' : ''}
+    `<section class="grp"><h2>Your log</h2><p>${count(n, 'workout')} on this device.</p>${syncView()}<p class="sub">${b ? `Last backup ${esc(nice(iso(new Date(b))))}.` : 'No backup yet.'}</p>${kept === false ? '<p class="sub">This browser may clear the log by itself, so back it up often.</p>' : ''}
     <div class="act"><button class="txt" id="backup" data-a="backup">Back up to a file</button><button class="txt" id="restore" data-a="restore">Restore from a file</button></div><p class="sub" id="said" role="status">${esc(said)}</p></section>`;
+}
+let form = null; // the connect form, while it is open
+function syncView() {
+  if (form) return `<div class="ghf"><p>Use a private repo, and a fine-grained token limited to it with Contents set to read and write. The token stays on this device.</p>
+    <label for="gh-repo">Repo</label><input id="gh-repo" value="${esc(form.repo)}" placeholder="owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="gh-token">Token</label><input id="gh-token" type="password" value="${esc(form.token)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+    ${form.said ? `<p class="hint" role="alert">${esc(form.said)}</p>` : ''}<div class="act"><button class="txt" id="gh-go" data-a="connect"${busy ? ' disabled' : ''}>${busy ? 'Connecting…' : 'Connect'}</button><button class="txt" id="gh-no" data-a="unform">Cancel</button></div></div>`;
+  if (!sync) return '<button class="txt" id="gh-open" data-a="form">Save to a private GitHub repo</button>';
+  const when = sync.at ? new Date(sync.at) : null, time = when && `${nice(iso(when))}, ${when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  return `<p class="sub">${sync.stop ? `<span class="hint">${esc(sync.stop)}</span> ` : ''}${time ? `Last saved to ${esc(sync.repo)} ${esc(time)}.` : `Not saved to ${esc(sync.repo)} yet.`}${sync.rev !== sync.done && !sync.stop ? ' Newer changes are waiting.' : ''}</p>
+    <div class="act"><button class="txt" id="gh-now" data-a="saveNow"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : 'Save now'}</button><button class="txt" id="gh-off" data-a="disconnect">Disconnect</button></div>`;
 }
 let dirty = false, said = '';
 function render() {
   const a = document.activeElement, id = a?.id, back = a?.tagName === 'BUTTON' && $('#view').contains(a), p = program();
   dirty = false;
   for (const t of ['day', 'week', 'prog']) { const b = $('#t-' + t); t === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
-  $('#alert').textContent = trouble;
+  $('#alert').textContent = alertText();
   if (p) $('#view').innerHTML = ui.tab === 'week' ? weekView(p) : ui.tab === 'prog' ? progView() : dayView(p);
   if (back && id) document.getElementById(id)?.focus({ preventScroll: true });
   keep(); tick();
@@ -288,7 +307,7 @@ function logSet(xid, n) {
     const pair = c.x.pair && blocks(c.d.exercises).find(b => b.includes(c.x)), free = x => n <= x.sets && !log.sessions[c.id].entries[x.id]?.sets?.[n];
     const next = pair && pair.find(free), all = progress(c.p, c.d) >= planned(c.d);
     ui.rest = all ? null : next ? { at: Date.now(), next: log.sessions[c.id].entries[next.id]?.name || next.name } : c.x.restMin ? { at: Date.now(), min: c.x.restMin } : null;
-    if (all) ui.live = null;
+    if (all) { ui.live = null; push(); }
     // An extra after the day is done brings the rest timer back, with the clock beside it only while resting.
     if (all && c.x.optional && extras(c.d).some(x => open(x, log.sessions[c.id]))) ui.rest = { at: Date.now(), min: c.x.restMin, extra: c.id };
   }
@@ -321,6 +340,7 @@ function fewer(xid, n) {
 /* ---------- the bar: rest since the last set, and the workout clock ----------
    Both count from saved times, so they are right after the phone sleeps. */
 function tick() {
+  if (sync && !sync.stop && sync.rev !== sync.done && Date.now() - tried > 10 * 6e4) push();
   const r = ui.rest, at = ui.live || r?.extra, start = Date.parse(log.sessions[at]?.startedAt), run = start ? Math.floor((Date.now() - start) / 1000) : -1, bar = $('#bar');
   if (run > 4 * 3600) { ui.live = null; ui.rest = null; return keep(); }
   const s = r ? Math.floor((Date.now() - r.at) / 1000) : -1, resting = r && s < (r.extra ? 300 : 900), lo = parseFloat(r?.min) * 60, limit = programs.find(p => at?.includes(`_${p.id}_`))?.targetMin;
@@ -359,9 +379,10 @@ async function backup() {
 }
 const okSet = s => s && Number.isFinite(Date.parse(s.at)) && (Number.isFinite(s.min) || Number.isFinite(s.w) && Number.isFinite(s.r));
 // Adds what is in the file to the log here. Where both have a set, the later one wins; nothing here is removed.
-function restore(text) {
+// Answers how many workouts gained something, or null when the text is not a workout log.
+function absorb(text) {
   let f; try { f = JSON.parse(text); } catch {}
-  if (f?.schema !== 1 || !f.sessions || typeof f.sessions !== 'object') return 'That file is not a workout backup. Nothing changed.';
+  if (f?.schema !== 1 || !f.sessions || typeof f.sessions !== 'object') return null;
   let n = 0;
   for (const [id, s] of Object.entries(f.sessions)) {
     if (!/^\d{4}-\d\d-\d\d_[\w-]+_[\w-]+$/.test(id) || !/^\d{4}-\d\d-\d\d$/.test(s?.date)) continue;
@@ -378,12 +399,82 @@ function restore(text) {
   const under = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' ? under(o[k], b[k]) : b[k]; return o; };
   log.settings = under(f.settings || {}, log.settings); // what is set here wins
   save();
-  return n ? `Restored ${count(n, 'workout')}.` : 'Everything in that file was already here.';
+  return n;
+}
+function restore(text) {
+  const n = absorb(text);
+  return n === null ? 'That file is not a workout backup. Nothing changed.' : n ? `Restored ${count(n, 'workout')}.` : 'Everything in that file was already here.';
+}
+
+/* ---------- saving to a private GitHub repo ----------
+   One file, log.json, written with GitHub's contents API: at the end of a workout, every ten minutes
+   while there are changes, and when the app is opened or back online. Git keeps the older versions. */
+const FILE = 'log.json';
+let busy = false, tried = 0;
+const api = (path, o = {}, c = sync) => fetch(`https://api.github.com/repos/${c.repo}${path}`, { cache: 'no-store', ...o, headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', ...o.headers } });
+const encode = t => { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+const decode = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)));
+// One workout to a line, so that a commit shows what changed.
+const lines = () => `{"schema":1,\n"settings":${JSON.stringify(log.settings)},\n"sessions":{\n${Object.keys(log.sessions).sort().map(k => `${JSON.stringify(k)}:${JSON.stringify(log.sessions[k])}`).join(',\n')}\n}}\n`;
+class Stop extends Error {} // needs the person; anything else is tried again later
+function refuse(r, c) {
+  if (r.status === 401) throw new Stop('GitHub refused the token. It may have expired.');
+  if (r.status === 403 && r.headers.get('x-ratelimit-remaining') !== '0' && !r.headers.get('retry-after')) throw new Stop('The token cannot write there. Set its Contents permission to read and write.');
+  if (r.status === 404) throw new Stop(`The token cannot see ${c.repo}.`);
+  throw new Error(`GitHub answered ${r.status}`);
+}
+// Takes in what is on GitHub, and answers the version it read, or null when there is no file yet.
+async function pull(c) {
+  const r = await api(`/contents/${FILE}`, {}, c);
+  if (r.status === 404) return null;
+  if (!r.ok) refuse(r, c);
+  const d = await r.json();
+  let text;
+  if (d.encoding === 'base64') text = decode(d.content);
+  else { const raw = await api(`/contents/${FILE}`, { headers: { Accept: 'application/vnd.github.raw+json' } }, c); if (!raw.ok) refuse(raw, c); text = await raw.text(); }
+  if (absorb(text) === null) throw new Stop(`${FILE} in ${c.repo} is not a workout log, so it was left alone.`);
+  return d.sha;
+}
+async function send(c) {
+  for (let go = 0; go < 3; go++) {
+    if (!c.sha) c.sha = await pull(c);
+    const rev = c.rev || 0, text = lines();
+    const r = await api(`/contents/${FILE}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Workout log, ${today()}`, content: encode(text), ...(c.sha && { sha: c.sha }) }) }, c);
+    if (r.ok) { c.sha = (await r.json()).content.sha; c.done = rev; c.at = new Date().toISOString(); c.stop = ''; return text; }
+    if (r.status !== 409 && r.status !== 422) refuse(r, c);
+    c.sha = null; // another device wrote first: take its changes in, then try again
+  }
+  throw new Error('The file kept changing');
+}
+const redraw = () => { if (typing()) dirty = true; else render(); };
+async function push() {
+  const c = sync;
+  if (!c || busy) return;
+  busy = true; tried = Date.now();
+  try { await send(c); } catch (e) { if (e instanceof Stop) c.stop = e.message; }
+  busy = false;
+  if (sync === c) keepSync(); // not if it was disconnected meanwhile
+  redraw();
+}
+async function connect() {
+  const repo = form.repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), c = { repo, token: form.token.trim(), sha: null, rev: 1, done: 0 };
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !c.token) { form.said = 'Fill in the repo as owner/repo, and the token.'; return render(); }
+  if (busy) return;
+  busy = true; form.said = ''; render();
+  try {
+    const r = await api('', {}, c);
+    if (!r.ok) refuse(r, c);
+    if (!(await r.json()).private) throw new Stop(`${repo} is public. Make it private first, or pick another.`);
+    const sent = await send(c);
+    if (lines() !== sent) c.rev++; // something was logged meanwhile
+    sync = c; keepSync(); form = null; tried = Date.now();
+  } catch (e) { if (form) form.said = e instanceof Stop ? e.message : 'Could not reach GitHub. Check the connection and try again.'; }
+  busy = false; redraw();
 }
 
 /* ---------- actions ---------- */
 const acts = {
-  tab(b) { ui.tab = b.dataset.v; ui.hint = ui.ask = null; said = ''; render(); scrollTo(0, 0); },
+  tab(b) { ui.tab = b.dataset.v; ui.hint = ui.ask = null; said = ''; form = null; render(); scrollTo(0, 0); },
   day(b) { ui.wd = +b.dataset.v; ui.hint = ui.ask = null; render(); },
   week(b) { ui.week = add(ui.week, +b.dataset.v); if (ui.week > weekNow()) ui.week = weekNow(); render(); },
   start() { const p = program(); begin({ p, d: dayOf(p, ui.wd), id: sid(p, dayOf(p, ui.wd)) }); save(); render(); },
@@ -409,15 +500,21 @@ const acts = {
   closeBar() { if (ui.rest) ui.rest = null; else ui.live = null; keep(); tick(); },
   hideInstall() { ui.noInstall = true; try { localStorage.setItem('workouts.noinstall', '1'); } catch {} $('#install').hidden = true; },
   backup, restore() { $('#file').click(); },
+  form() { form = { repo: /\.github\.io$/.test(location.hostname) ? `${location.hostname.split('.')[0]}/workout-log` : '', token: '', said: '' }; render(); },
+  unform() { form = null; render(); },
+  connect,
+  saveNow() { if (sync) sync.stop = ''; push(); render(); },
+  disconnect() { sync = null; keepSync(); render(); },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) acts[b.dataset.a](b); else if (e.target === $('#sheet')) $('#sheet').close();
 });
-document.addEventListener('input', e => { const i = e.target; if (i.dataset.k) { ui.drafts[i.dataset.k] = i.value; i.classList.remove('pre'); keep(); } });
+document.addEventListener('input', e => { const i = e.target; if (form && i.id === 'gh-repo') form.repo = i.value; if (form && i.id === 'gh-token') form.token = i.value; if (i.dataset.k) { ui.drafts[i.dataset.k] = i.value; i.classList.remove('pre'); keep(); } });
 document.addEventListener('focusin', e => { if (e.target.dataset?.k) setTimeout(() => { try { e.target.select(); } catch {} }, 0); });
 document.addEventListener('keydown', e => {
   const i = e.target; if (e.key !== 'Enter') return;
+  if (i.id === 'gh-token') return acts.connect();
   if (i.id === 'own') return $('#own-go').click();
   if (i.dataset?.k) { const n = i.dataset.q === 'w' && field('r', i.dataset.x, i.dataset.n); if (n) n.focus(); else i.blur(); }
 });
@@ -431,8 +528,10 @@ document.addEventListener('change', async e => {
   }
   if (i.id === 'file' && i.files[0]) { said = restore(await i.files[0].text()); i.value = ''; render(); }
 });
-addEventListener('storage', e => { if (e.key === LOG) { load(); if (typing()) dirty = true; else render(); } }); // another tab saved
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ui.stamp !== today()) { ui = fresh(); render(); } tick(); });
+addEventListener('storage', e => { if (e.key === LOG || e.key === SYNC) { load(); if (typing()) dirty = true; else render(); } }); // another tab saved
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ui.stamp !== today()) { ui = fresh(); render(); } retry(); tick(); });
+const retry = () => { if (sync && Date.now() - tried > 3e4) tried = 0; }; // the next tick saves if anything waits
+addEventListener('online', retry);
 
 /* ---------- start ---------- */
 (async () => {
