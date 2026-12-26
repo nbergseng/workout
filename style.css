@@ -99,3 +99,9 @@ select,.own input{font:inherit;color:inherit;min-height:44px;border:0;border-rad
 .ghf label{display:block;margin-top:12px;font-weight:600;font-size:15px}
 .ghf input{width:100%;min-height:48px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
 .ghf .act{margin-top:8px}
+.adj .txt{margin-left:auto}
+.nt{white-space:pre-wrap;overflow-wrap:anywhere}
+.ex .own-nt{color:var(--ink);margin-top:10px}
+textarea{display:block;width:100%;margin-top:10px;padding:10px 12px;border:0;border-radius:12px;background:var(--fill);color:inherit;font:inherit;resize:vertical;field-sizing:content;min-height:5.5em}
+dialog .row{flex-wrap:wrap}
+dialog .row .nt{flex:1 0 100%;color:var(--mute);font-size:15px;margin-top:-10px}

@@ -5,7 +5,7 @@
      {schema:1,
       sessions: {"<monday>_<program>_<day>": {date, programId, dayId, dayName, unit, startedAt,
                  goals: {"<exercise id>": sets},
-                 entries: {"<exercise id>": {name, muscle, reps, optional, sets: {"1": {w, r, at}}}}}},
+                 entries: {"<exercise id>": {name, muscle, reps, optional, note, noteAt, sets: {"1": {w, r, at}}}}}},
       settings: {program, days: {program: {day: weekday}}, usual: {program: {day: {exercise: name}}}, backupAt}}
    "workouts.sync", kept apart so that no backup ever holds the token:
      {repo, token, sha, rev, done, at, stop}
@@ -91,12 +91,12 @@ const timed = d => d.exercises.every(x => x.kind === 'time');
 const target = x => x.kind === 'time' ? `${x.minutes} min` : `${x.sets} × ${x.reps}${x.perSide ? ' each side' : ''}`;
 const open = (x, s) => { for (let n = 1; n <= x.sets; n++) if (!s?.entries?.[x.id]?.sets?.[n]) return true; return false; };
 
-// Every earlier time a movement was logged, in any program, newest first.
+// Every earlier time a movement was logged or noted, in any program, newest first.
 function history(name, date, skip) {
   const out = [];
   for (const [id, s] of Object.entries(log.sessions)) {
     if (id === skip || s.date > date) continue;
-    for (const e of Object.values(s.entries || {})) if (e?.name === name && setsOf(e).length) out.push({ date: s.date, reps: e.reps, sets: setsOf(e) });
+    for (const e of Object.values(s.entries || {})) if (e?.name === name && (setsOf(e).length || e.note)) out.push({ date: s.date, reps: e.reps, note: e.note, sets: setsOf(e) });
   }
   return out.sort((a, b) => a.date < b.date ? 1 : -1);
 }
@@ -125,7 +125,7 @@ function weekHead() {
 }
 const rows = (x, e) => Math.max(x.sets, setsOf(e).at(-1)?.[0] || 0);
 function exercise(x, id, s, date) {
-  const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), past = history(name, date, id), last = past.find(h => alike(h.reps, x.reps)), other = !last && past[0], time = x.kind === 'time';
+  const e = s?.entries?.[x.id], name = e?.name || x.name, now = setsOf(e), all = history(name, date, id), past = all.filter(h => h.sets.length), last = past.find(h => alike(h.reps, x.reps)), other = !last && past[0], noted = all.find(h => h.note), time = x.kind === 'time';
   const total = rows(x, e);
   let h = `<section class="ex"><div class="exh"><h2>${esc(name)}</h2><button class="txt" id="i-${esc(x.id)}" data-a="info" data-x="${esc(x.id)}" aria-label="${time ? 'History' : 'Swap or history'}, ${esc(name)}">${time ? 'History' : 'Swap'}</button></div>`;
   if (!time) {
@@ -135,6 +135,7 @@ function exercise(x, id, s, date) {
   if (x.technique) h += `<p class="tech">Last set: ${esc(x.technique.toLowerCase())}</p>`;
   if (x.note) h += `<p class="tech">${esc(x.note)}</p>`;
   h += `<p>${last ? `Last time, ${esc(nice(last.date))}: ${esc(brief(last.sets))}` : other ? `First time at ${esc(x.reps)} reps. ${other.reps ? `At ${esc(other.reps)}` : 'Before'}, ${esc(nice(other.date))}: ${esc(brief(other.sets))}` : 'First time logging this one'}</p>`;
+  if (noted) h += `<p class="nt">Note, ${esc(nice(noted.date))}: ${esc(noted.note)}</p>`;
   for (let i = 1; i <= total; i++) {
     const on = now.find(([n]) => n === i)?.[1], g = guess(x, now, last?.sets, i);
     const f = (q, label, ph, mode) => {
@@ -145,12 +146,16 @@ function exercise(x, id, s, date) {
     h += time ? `<div class="set min${on ? ' on' : ''}">${f('min', 'minutes', '60', 'numeric')}<span>min</span>${ck}</div>`
       : `<div class="set${on ? ' on' : ''}"><span>${i}</span>${f('w', 'weight in pounds', 'lb', 'decimal')}<span>×</span>${f('r', 'reps', x.reps, 'numeric')}${ck}</div>`;
   }
-  if (!time) {
+  const writing = ui.note?.id === id && ui.note.x === x.id, nb = `<button class="txt" id="nb-${esc(x.id)}" data-a="note" data-x="${esc(x.id)}" aria-expanded="${writing}" aria-label="${writing ? 'Close' : e?.note ? 'Edit' : 'Add'} note, ${esc(name)}">${writing ? 'Done' : e?.note ? 'Edit note' : 'Add note'}</button>`;
+  if (time) h += `<div class="adj">${nb}</div>`;
+  else {
     const b = (act, sign, label, off) => `<button class="ic" id="${act}-${esc(x.id)}" data-a="${act}" data-x="${esc(x.id)}" aria-label="${label}, ${esc(name)}"${off ? ' disabled' : ''}>${sign}</button>`;
-    h += `<div class="adj">${b('less', '−', 'Remove a set', total <= 1)}<span>${count(total, 'set')}</span>${b('more', '+', 'Add a set', total >= MAX_SETS)}</div>`;
+    h += `<div class="adj">${b('less', '−', 'Remove a set', total <= 1)}<span>${count(total, 'set')}</span>${b('more', '+', 'Add a set', total >= MAX_SETS)}${nb}</div>`;
     const q = ui.ask?.id === id && ui.ask.x === x.id && now.filter(([n]) => n > ui.ask.to);
     if (q?.length) h += `<div class="ask" role="alert"><p>${q.length > 1 ? `Sets ${q.map(([n]) => n).join(', ')} are` : `Set ${q[0][0]} is`} already logged: ${esc(brief(q))}.</p><button class="txt" id="cut-${esc(x.id)}" data-a="cut" data-x="${esc(x.id)}">Remove anyway</button><button class="txt" id="uncut-${esc(x.id)}" data-a="uncut">Keep</button></div>`;
   }
+  if (writing) h += `<textarea id="nt-${esc(x.id)}" data-note="${esc(x.id)}" rows="3" maxlength="500" placeholder="Seat height, how it felt, what to try next" aria-label="Note, ${esc(name)}">\n${esc(e?.note)}</textarea>`;
+  else if (e?.note) h += `<p class="nt own-nt">${esc(e.note)}</p>`;
   if (ui.hint?.id === id && ui.hint.x === x.id) h += `<p class="hint" role="alert">${esc(ui.hint.t)}</p>`;
   return h + '</section>';
 }
@@ -235,7 +240,7 @@ function render() {
   if (back && id) document.getElementById(id)?.focus({ preventScroll: true });
   keep(); tick();
 }
-const typing = () => document.activeElement?.matches?.('#view input');
+const typing = () => document.activeElement?.matches?.('#view input, #view textarea');
 addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) render(); }, 400));
 
 /* ---------- swap and history sheet ---------- */
@@ -249,7 +254,7 @@ function sheet(xid) {
     (x.kind === 'time' ? '' : `<h3>Do this today</h3>${opts.map((n, i) => `<button class="pick" id="s-${i}" data-a="swap" data-x="${esc(xid)}" data-v="${esc(n)}" aria-pressed="${n === name}">${esc(n)}</button>`).join('')}
       <div class="own"><input id="own" aria-label="Another exercise" placeholder="Another exercise" maxlength="40" autocomplete="off"><button class="txt" id="own-go" data-a="own" data-x="${esc(xid)}">Use</button></div>` +
       (name !== x.name ? `<button class="txt" id="usual" data-a="usual" data-x="${esc(xid)}" data-v="${esc(name)}">Make ${esc(name)} the usual here</button>` : '')) +
-    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets))}</span></div>`).join('') : '<p class="sub">Nothing logged yet.</p>');
+    '<h3>History</h3>' + (past.length ? past.map(r => `<div class="row"><span>${esc(nice(r.date))}${r.reps ? `, for ${esc(r.reps)}` : ''}</span><span>${esc(brief(r.sets))}</span>${r.note ? `<p class="nt">${esc(r.note)}</p>` : ''}</div>`).join('') : '<p class="sub">Nothing logged yet.</p>');
   if (!$('#sheet').open) $('#sheet').showModal();
 }
 
@@ -337,6 +342,14 @@ function fewer(xid, n) {
   ui.ask = { id: c.id, x: xid, to: n }; render();
 }
 
+/* ---------- notes ---------- */
+// Saved as it is typed. The time stays when a note is cleared, so that merging does not bring it back.
+function jot(xid, text) {
+  const c = ctx(xid), e = entry(c);
+  if (text.trim()) e.note = text; else delete e.note;
+  e.noteAt = new Date().toISOString(); save();
+}
+
 /* ---------- the bar: rest since the last set, and the workout clock ----------
    Both count from saved times, so they are right after the phone sleeps. */
 function tick() {
@@ -389,10 +402,18 @@ function absorb(text) {
     const here = log.sessions[id] ||= { ...s, entries: {} }; let got = 0;
     if (!here.goals && s.goals) here.goals = s.goals;
     if (!here.startedAt && s.startedAt) here.startedAt = s.startedAt;
-    for (const [x, e] of Object.entries(s.entries || {})) if (/^[\w-]+$/.test(x)) for (const [k, v] of Object.entries(e?.sets || {})) {
-      if (!(okCount(+k)) || !okSet(v)) continue;
-      const mineE = here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), ...(e.optional && { optional: true }), sets: {} }, old = mineE.sets[k];
-      if (!old || Date.parse(v.at) > Date.parse(old.at)) { mineE.sets[k] = v; got = 1; }
+    for (const [x, e] of Object.entries(s.entries || {})) {
+      if (!/^[\w-]+$/.test(x) || !e) continue;
+      const own = () => here.entries[x] ||= { name: String(e.name), muscle: String(e.muscle || ''), ...(e.reps && { reps: String(e.reps) }), ...(e.optional && { optional: true }), sets: {} };
+      for (const [k, v] of Object.entries(e.sets || {})) {
+        if (!okCount(+k) || !okSet(v)) continue;
+        const old = here.entries[x]?.sets[k];
+        if (!old || Date.parse(v.at) > Date.parse(old.at)) { own().sets[k] = v; got = 1; }
+      }
+      if (Date.parse(e.noteAt) > (Date.parse(here.entries[x]?.noteAt) || 0)) {
+        const o = own(); o.noteAt = e.noteAt; got = 1;
+        if (typeof e.note === 'string') o.note = e.note.slice(0, 500); else delete o.note;
+      }
     }
     n += got;
   }
@@ -496,6 +517,11 @@ const acts = {
   less(b) { const c = ctx(b.dataset.x); fewer(b.dataset.x, Math.max(1, Math.min(c.x.sets, rows(c.x, c.e) - 1))); },
   cut(b) { const c = ctx(b.dataset.x); if (ui.ask?.id === c.id) setCount(c, ui.ask.to); },
   uncut() { ui.ask = null; render(); },
+  note(b) {
+    const x = b.dataset.x, { id } = ctx(x), shut = ui.note?.id === id && ui.note.x === x;
+    ui.note = shut ? null : { id, x }; render();
+    if (!shut) { const t = $(`#nt-${x}`); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  },
   prog(b) { log.settings.program = b.dataset.v; save(); render(); },
   closeBar() { if (ui.rest) ui.rest = null; else ui.live = null; keep(); tick(); },
   hideInstall() { ui.noInstall = true; try { localStorage.setItem('workouts.noinstall', '1'); } catch {} $('#install').hidden = true; },
@@ -510,7 +536,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) acts[b.dataset.a](b); else if (e.target === $('#sheet')) $('#sheet').close();
 });
-document.addEventListener('input', e => { const i = e.target; if (form && i.id === 'gh-repo') form.repo = i.value; if (form && i.id === 'gh-token') form.token = i.value; if (i.dataset.k) { ui.drafts[i.dataset.k] = i.value; i.classList.remove('pre'); keep(); } });
+document.addEventListener('input', e => { const i = e.target; if (i.dataset.note) return jot(i.dataset.note, i.value); if (form && i.id === 'gh-repo') form.repo = i.value; if (form && i.id === 'gh-token') form.token = i.value; if (i.dataset.k) { ui.drafts[i.dataset.k] = i.value; i.classList.remove('pre'); keep(); } });
 document.addEventListener('focusin', e => { if (e.target.dataset?.k) setTimeout(() => { try { e.target.select(); } catch {} }, 0); });
 document.addEventListener('keydown', e => {
   const i = e.target; if (e.key !== 'Enter') return;
