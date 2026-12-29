@@ -10,6 +10,16 @@ On the Program page, connect a private repo with a fine-grained token limited to
 
 The token stays in this browser's storage and is never in a backup or in `log.json`. Every site under the same `github.io` address shares that storage, so only keep code you trust there.
 
+**End workout** closes a workout with sets left undone: it stops the timers, keeps what was logged and saves to the repo at once. **Resume workout** takes it back.
+
+## Reading the log
+
+`sessions` holds one entry per workout, keyed `<monday>_<program>_<day>`.
+
+- `goals` is how many sets were planned for each exercise, and `entries` is what was logged. A set missing from `entries` was not done.
+- `startedAt` is the first logged set, or the Start workout clock button. `endedAt` is there only when End workout was pressed; a workout with every planned set logged is complete without it. `reopenedAt` means it was resumed after that.
+- A set's `at` is when it was ticked off, which can be long after it was lifted. It decides which copy wins in a merge. It does not measure rest, set length or pace.
+
 The plus and minus under each exercise change the number of sets for that one workout. The next week starts from the plan again.
 
 ## Change or add a program
