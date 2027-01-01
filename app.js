@@ -69,7 +69,7 @@ function mine(p) {
     const s = log.sessions[`${ui.week}_${p.id}_${d.id}`], a = s?.addon && addons.find(a => a.id === s.addon);
     now[d.id] = s?.goals; core[d.id] = a ? a.exercises.map(x => ({ ...x, optional: true, addon: a })) : [];
   }
-  return { ...p, days: p.days.map(d => ({ ...d, weekday: days[p.id]?.[d.id] ?? d.weekday, exercises: [...d.exercises.filter(x => !x.week || x.week === ui.week), ...core[d.id]].map(x => ({
+  return { ...p, days: p.days.map(d => ({ ...d, weekday: days[p.id]?.[d.id] ?? d.weekday, exercises: [...d.exercises, ...core[d.id]].map(x => ({
     ...x, base: x.name, name: usual[p.id]?.[d.id]?.[x.id] || x.name,
     plan: x.sets, sets: okCount(now[d.id]?.[x.id]) ? now[d.id][x.id] : x.sets,
   })) })) };
@@ -178,7 +178,7 @@ function dayView(p) {
   const d = dayOf(p, ui.wd);
   if (!d) return h + '<h1>Rest day</h1><p class="sub">Nothing planned. Pick another day above to train anyway.</p>';
   const id = sid(p, d), s = log.sessions[id], live = ui.week === weekNow(), date = s?.date || (live ? today() : dayDate(ui.wd)), n = planned(d), k = progress(p, d), t = timed(d);
-  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min${main(d).some(x => x.week || x.sets !== x.plan) ? ' as planned' : ''}`)].filter(Boolean).map(esc).join(', ')}</p>`;
+  h += `<h1>${esc(d.name)}</h1><p class="sub">${[d.focus, !t && `${k} of ${count(n, 'set')}`, d.timeMin && (t ? `about ${d.timeMin} min` : `${d.timeMin} min${main(d).some(x => x.sets !== x.plan) ? ' as planned' : ''}`)].filter(Boolean).map(esc).join(', ')}</p>`;
   if (!t) h += `<div class="bar"><i style="width:${k / n * 100}%"></i></div>`;
   if (d.warmup) h += `<p class="sub">Warm up: ${esc(d.warmup)}</p>`;
   if (!t && live && !s?.startedAt && !s?.endedAt && k < n) h += '<button class="go" id="start" data-a="start">Start workout clock</button>';

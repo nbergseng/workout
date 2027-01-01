@@ -476,11 +476,10 @@
       "short": "Legs",
       "weekday": 5,
       "warmup": "5 min easy cardio, then dynamic stretches",
-      "timeMin": "about 40",
+      "timeMin": "about 50",
       "exercises": [
         {
           "id": "barbell-back-squat",
-          "week": "2026-12-28",
           "name": "Barbell Back Squat",
           "muscle": "Quads",
           "sets": 3,
