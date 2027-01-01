@@ -479,6 +479,20 @@
       "timeMin": "about 40",
       "exercises": [
         {
+          "id": "barbell-back-squat",
+          "week": "2026-12-28",
+          "name": "Barbell Back Squat",
+          "muscle": "Quads",
+          "sets": 3,
+          "reps": "5–8",
+          "warmup": "2–3",
+          "restMin": "3",
+          "subs": [
+            "Leg Press",
+            "Barbell Front Squat"
+          ]
+        },
+        {
           "id": "bulgarian-split-squat",
           "name": "Bulgarian Split Squat",
           "muscle": "Quads",
